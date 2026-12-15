@@ -75,10 +75,18 @@ def offline(text: str | None, phi_json: str | None) -> None:
 
 
 def live(gpt: str, claude: str) -> None:
-    # 1. plain text, no patient data
-    res = router_run(gpt, system="You are a clinical coding assistant. Answer with the code only.",
-                     user="Which LOINC code is HbA1c?")
-    show(f"1. plain text ({gpt})", res.summary())
+    # 1. the smallest call: plain text, no patient data
+    res = router_run(
+        gpt,
+        system="You are a clinical coding assistant.",
+        user="Which LOINC code is HbA1c?",
+    )
+    print(f"\n=== 1. plain text ({gpt})")
+    print(res.ok)                 # True
+    print(res.text)               # 4548-4
+    print(res.usage.total_tokens) # e.g. 38
+    print(res.cost.usd)           # e.g. 0.00012
+    print(res.redaction.counts)   # {}  (nothing to remove)
 
     # 2. structured answer from a service note; SOP in documents (not redacted, cached)
     res = router_run(gpt, system="Turn the service note into a list of records to fetch. Follow the SOP.",
