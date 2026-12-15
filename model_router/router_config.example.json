@@ -17,7 +17,12 @@
     "preload_ner": true,
     "use_phileas": true,
     "require_phileas": false,
-    "phileas_types": ["phone", "email", "ssn", "identifier"],
+    "phileas_types": [
+      "phone",
+      "email",
+      "ssn",
+      "identifier"
+    ],
     "redact_titled_names": true,
     "redact_labelled_names": true,
     "redact_aadhaar": true,
@@ -32,11 +37,23 @@
     "placeholder_notice": true,
     "leak_check": true
   },
-  "deployments": { "prod-coding-gpt4o": "gpt-4o" },
+  "deployments": {
+    "prod-coding-gpt4o": "gpt-4o"
+  },
   "prices": {
     "gpt-4o": {"input": 2.5, "cached": 1.25, "output": 10.0},
     "gpt-4o-mini": {"input": 0.15, "cached": 0.075, "output": 0.6},
     "gpt-4.1": {"input": 2.0, "cached": 0.5, "output": 8.0},
+    "gpt-4.1-mini": {"input": 0.4, "cached": 0.1, "output": 1.6},
+    "gpt-4.1-nano": {"input": 0.1, "cached": 0.025, "output": 0.4},
+    "gpt-5": {"input": 1.25, "cached": 0.125, "output": 10.0},
+    "gpt-5-mini": {"input": 0.25, "cached": 0.025, "output": 2.0},
+    "gpt-5-nano": {"input": 0.05, "cached": 0.005, "output": 0.4},
+    "gpt-5.1": {"input": 1.25, "cached": 0.125, "output": 10.0},
+    "gpt-5.2": {"input": 1.75, "cached": 0.175, "output": 14.0},
+    "gpt-5.4": {"input": 2.5, "cached": 0.25, "output": 15.0},
+    "gpt-5.4-mini": {"input": 0.75, "cached": 0.075, "output": 4.5},
+    "gpt-5.4-nano": {"input": 0.2, "cached": 0.02, "output": 1.25},
     "claude-sonnet-4-5": {"input": 3.0, "cached": 0.3, "cache_write": 3.75, "output": 15.0},
     "claude-haiku-4-5": {"input": 1.0, "cached": 0.1, "cache_write": 1.25, "output": 5.0}
   }

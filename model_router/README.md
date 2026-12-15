@@ -22,8 +22,11 @@ python demo.py                           # offline examples; python demo.py --li
 
 `router_config.json` holds the key: keep it out of git. `AZURE_AI_ENDPOINT`, `AZURE_AI_API_KEY` and
 `MODEL_ROUTER_AUTH` override it; `MODEL_ROUTER_CONFIG` points at another file. Unknown keys are rejected.
-The prices in `router_config.example.json` are placeholders: **check them against the Azure price sheet**
-before relying on `cost.usd`.
+Prices in `router_config.example.json` are USD per 1M tokens. The GPT models use Azure Global Standard
+rates from the Azure Retail Prices API (checked 2026-12-15); Data Zone and Regional deployments cost about 10%
+more. Claude uses Anthropic's list price, which is how Foundry bills it through the Marketplace. Price lookup
+uses the longest matching prefix, so give each model variant its own entry, and map custom deployment
+names in `deployments`.
 
 ## Use
 
