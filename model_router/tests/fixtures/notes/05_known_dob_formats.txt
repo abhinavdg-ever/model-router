@@ -1,0 +1,6 @@
+=== phi
+{"dob": "1980-03-14"}
+=== input
+Patient was born on 14 March 1980; chart shows 14-Mar-80.
+=== expected
+Patient was born on [DOB_1]; chart shows [DOB_1].

@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "Ravi", "lastname": "Shankar", "other_names": ["Meena Shankar"]}
+=== input
+Ravi Shankar came with his wife meena Shankar. Ravi reports better sugars.
+=== expected
+[NAME_1] came with his wife [NAME_2]. [NAME_1] reports better sugars.

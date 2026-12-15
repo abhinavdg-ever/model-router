@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Write a reminder letter to Mrs. Priya Nair, DOB 1975-07-02, for her eye exam
+=== expected
+Write a reminder letter to Mrs. [NAME_1], DOB [DOB_1], for her eye exam

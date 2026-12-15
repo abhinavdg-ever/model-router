@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "David", "lastname": "Miller"}
+=== input
+David Miller (SSN 321-54-9876) called from 773-555-0123 about his CPT 83036 result.
+=== expected
+[NAME_1] (SSN [SSN_1]) called from [PHONE_1] about his CPT 83036 result.

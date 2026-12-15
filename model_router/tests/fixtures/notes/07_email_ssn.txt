@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Send results to a.k@example.com, SSN 123-45-6789
+=== expected
+Send results to [EMAIL_1], SSN [SSN_1]

@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Ms. Jennifer Lopez, D.O.B. 07/22/1968, seen by Prof. Okafor; follow-up Jan 5, 2027.
+=== expected
+Ms. [NAME_1], D.O.B. [DOB_1], seen by Prof. [NAME_2]; follow-up Jan 5, 2027.

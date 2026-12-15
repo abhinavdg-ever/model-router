@@ -1,0 +1,12 @@
+# model_router: Python 3.11+
+pydantic>=2.7
+httpx>=0.27,<1
+phileas-redact==1.*
+spacy==3.8.*
+# then: python -m spacy download en_core_web_sm
+
+# Optional: Entra ID (az login / managed identity) instead of an API key
+# azure-identity==1.*
+
+# Tests
+pytest>=8

@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Member ID: W123456789. Member Name: Robert Jackson. Phone (312) 555-0147. ZIP 60614.
+=== expected
+Member ID: [MRN_1]. Member Name: [NAME_1]. Phone [PHONE_1]. ZIP 60614.

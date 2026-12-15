@@ -1,0 +1,43 @@
+{
+  "azure_endpoint": "https://<resource>.services.ai.azure.com/",
+  "auth_method": "api_key",
+  "azure_api_key": "<key from the Azure portal: resource > Keys and Endpoint>",
+  "entra_scope": "https://cognitiveservices.azure.com/.default",
+  "anthropic_version": "2023-06-01",
+  "timeout_s": 60,
+  "max_retries": 3,
+  "repair_retries": 1,
+  "temperature": 0,
+  "max_tokens": 1024,
+  "allow_unredacted": false,
+  "verbose": false,
+  "redaction": {
+    "enabled": true,
+    "name_engine": "spacy_sm",
+    "preload_ner": true,
+    "use_phileas": true,
+    "require_phileas": false,
+    "phileas_types": ["phone", "email", "ssn", "identifier"],
+    "redact_titled_names": true,
+    "redact_labelled_names": true,
+    "redact_aadhaar": true,
+    "redact_all_dates": false,
+    "phone_bare_digits": true,
+    "request_field_map": {},
+    "extra_name_labels": [],
+    "extra_mrn_labels": [],
+    "extra_patterns": {},
+    "allowlist_path": null,
+    "placeholder_format": "[{KIND}_{n}]",
+    "placeholder_notice": true,
+    "leak_check": true
+  },
+  "deployments": { "prod-coding-gpt4o": "gpt-4o" },
+  "prices": {
+    "gpt-4o": {"input": 2.5, "cached": 1.25, "output": 10.0},
+    "gpt-4o-mini": {"input": 0.15, "cached": 0.075, "output": 0.6},
+    "gpt-4.1": {"input": 2.0, "cached": 0.5, "output": 8.0},
+    "claude-sonnet-4-5": {"input": 3.0, "cached": 0.3, "cache_write": 3.75, "output": 15.0},
+    "claude-haiku-4-5": {"input": 1.0, "cached": 0.1, "cache_write": 1.25, "output": 5.0}
+  }
+}

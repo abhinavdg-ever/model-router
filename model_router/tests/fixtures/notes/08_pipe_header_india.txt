@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Pt: RAO, SURESH | Age 62 | M | Mob 98450 12345
+=== expected
+Pt: [NAME_1] | Age 62 | M | Mob [PHONE_1]

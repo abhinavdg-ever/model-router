@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Get all Medical records for Abhinav - Ph: 8105674887
+=== expected
+Get all Medical records for [NAME_1] - Ph: [PHONE_1]

@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "Abhinav", "givenname": "Kumar"}
+=== input
+Patient: Abhinav Kumar (DOB 14/03/1980), Ph: 8105674887. Seen by Dr. Mehta on 2026-10-02 for HbA1c 7.9.
+=== expected
+Patient: [NAME_1] (DOB [DOB_1]), Ph: [PHONE_1]. Seen by Dr. [NAME_2] on 2026-10-02 for HbA1c 7.9.

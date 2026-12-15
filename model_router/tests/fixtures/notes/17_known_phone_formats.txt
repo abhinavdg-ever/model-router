@@ -1,0 +1,6 @@
+=== phi
+{"phone": "+1 (415) 555-0199"}
+=== input
+Reached patient at 415.555.0199; alt 1-415-555-0199.
+=== expected
+Reached patient at [PHONE_1]; alt [PHONE_1].

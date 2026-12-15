@@ -1,0 +1,10 @@
+=== phi
+{}
+=== input
+Guardian: Deepak Mehta
+Next of Kin - Sunita Mehta
+Lab: HbA1c 8.1 on 2026-09-14
+=== expected
+Guardian: [NAME_1]
+Next of Kin - [NAME_2]
+Lab: HbA1c 8.1 on 2026-09-14

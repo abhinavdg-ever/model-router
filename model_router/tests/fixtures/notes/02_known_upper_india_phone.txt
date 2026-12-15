@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "Abhinav", "givenname": "Kumar"}
+=== input
+Records for ABHINAV KUMAR, call +91 81056 74887
+=== expected
+Records for [NAME_1], call [PHONE_1]

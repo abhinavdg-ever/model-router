@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Aadhaar 2345 6789 0123 on file; email suresh.rao@mail.example.in for consent.
+=== expected
+Aadhaar [ID_1] on file; email [EMAIL_1] for consent.

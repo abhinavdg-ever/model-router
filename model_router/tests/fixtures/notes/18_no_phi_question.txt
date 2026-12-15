@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Which LOINC code is HbA1c? Use the CBP and EED measure specs.
+=== expected
+Which LOINC code is HbA1c? Use the CBP and EED measure specs.

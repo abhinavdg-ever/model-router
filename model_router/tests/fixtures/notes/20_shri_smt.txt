@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Shri Venkatesh Iyer and Smt Kavita Iyer attended the session.
+=== expected
+Shri [NAME_1] and Smt [NAME_2] attended the session.

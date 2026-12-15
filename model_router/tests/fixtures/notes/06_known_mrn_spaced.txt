@@ -1,0 +1,6 @@
+=== phi
+{"mrn": "12742400"}
+=== input
+Please pull MRN 1274 2400 for the GSD audit.
+=== expected
+Please pull MRN [MRN_1] for the GSD audit.

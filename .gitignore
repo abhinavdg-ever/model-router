@@ -1,0 +1,7 @@
+# holds the Azure key
+model_router/router_config.json
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store
+._*

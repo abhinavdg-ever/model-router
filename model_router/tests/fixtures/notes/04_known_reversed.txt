@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "Maria", "lastname": "Gonzalez"}
+=== input
+GONZALEZ, MARIA seen on 2026-11-02
+=== expected
+[NAME_1] seen on 2026-11-02

@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+Patient: Maria J. Gonzalez DOB: 03/14/1980 MRN: 0012742400
+=== expected
+Patient: [NAME_1] DOB: [DOB_1] MRN: [MRN_1]

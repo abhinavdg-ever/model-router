@@ -1,0 +1,6 @@
+=== phi
+{"firstname": "John", "lastname": "Smith", "dob": "1980-03-14", "mrn": "0048213"}
+=== input
+SMITH, JOHN (MRN 48213) DOB 14-Mar-1980. Admitted 2026-10-02 under Dr. Mehta for DKA. Wife Anita at 98450 12345.
+=== expected
+[NAME_1] (MRN [MRN_1]) DOB [DOB_1]. Admitted 2026-10-02 under Dr. [NAME_2] for DKA. Wife [NAME_3] at [PHONE_1].

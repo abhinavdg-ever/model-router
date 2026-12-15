@@ -1,0 +1,6 @@
+=== phi
+{}
+=== input
+UHID: HYD-0048213 | Name: Lakshmi Iyer | Contact No 040-2345 6789
+=== expected
+UHID: [MRN_1] | Name: [NAME_1] | Contact No [PHONE_1]
