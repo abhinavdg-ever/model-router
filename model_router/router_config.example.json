@@ -1,7 +1,9 @@
 {
   "azure_endpoint": "https://<resource>.services.ai.azure.com/",
+  "_auth": "auth_method is api_key (send azure_api_key) or entra_id (Entra ID bearer token instead of the key; pip install azure-identity; the identity needs the Cognitive Services OpenAI User role on the resource)",
   "auth_method": "api_key",
   "azure_api_key": "<key from the Azure portal: resource > Keys and Endpoint>",
+  "_entra": "Only for auth_method entra_id. Service principal: set entra_tenant_id, entra_client_id and entra_client_secret. User-assigned managed identity: set entra_client_id only. Leave all three empty for az login, a system-assigned managed identity or the AZURE_TENANT_ID / AZURE_CLIENT_ID / AZURE_CLIENT_SECRET environment variables. If Claude calls fail with auth_error, try entra_scope https://ai.azure.com/.default",
   "entra_scope": "https://cognitiveservices.azure.com/.default",
   "entra_tenant_id": "",
   "entra_client_id": "",

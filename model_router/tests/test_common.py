@@ -143,3 +143,16 @@ def test_network_error_becomes_unreachable():
     http, waits = _http(handler, max_retries=2)
     out = http.post_json("https://x/a", {}, {})
     assert out.kind == "unreachable" and out.attempts == 3 and out.status is None
+
+
+def test_underscore_keys_are_notes():
+    cfg = RouterConfig(_note="x", azure_endpoint="https://e/", redaction={"_why": "y", "enabled": False})
+    assert cfg.azure_endpoint == "https://e/" and cfg.redaction.enabled is False
+    with pytest.raises(ValueError):
+        RouterConfig(note="not a note")
+
+
+def test_example_config_loads():
+    from pathlib import Path
+    cfg = RouterConfig.load(Path(__file__).resolve().parents[1] / "router_config.example.json")
+    assert cfg.auth_method == "api_key" and "gpt-4o" in cfg.prices

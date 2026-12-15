@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = PACKAGE_DIR / "router_config.json"
@@ -23,9 +23,20 @@ ENV_OVERRIDES = {
 SECRETS = {"azure_api_key", "entra_client_secret"}
 
 
-class RedactionConfig(BaseModel):
-    """Name, DOB, phone, MRN, email and SSN are always removed: there is no switch for them."""
+class _Settings(BaseModel):
+    """Unknown keys are rejected. Keys starting with "_" are notes (JSON has no comments) and are dropped."""
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_notes(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if not (isinstance(k, str) and k.startswith("_"))}
+        return data
+
+
+class RedactionConfig(_Settings):
+    """Name, DOB, phone, MRN, email and SSN are always removed: there is no switch for them."""
 
     enabled: bool = True
     name_engine: Literal["spacy_sm", "none"] = "spacy_sm"
@@ -58,8 +69,7 @@ class PriceEntry(BaseModel):
     cache_write: float | None = None   # Claude; defaults to input
 
 
-class RouterConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class RouterConfig(_Settings):
 
     azure_endpoint: str = ""
     auth_method: Literal["api_key", "entra_id"] = "api_key"

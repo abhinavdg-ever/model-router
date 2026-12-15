@@ -20,7 +20,8 @@ python -m model_router redact "Get all Medical records for Abhinav - Ph: 8105674
 python demo.py                           # offline examples; python demo.py --live for real calls
 ```
 
-`router_config.json` holds the key: keep it out of git. `AZURE_AI_ENDPOINT`, `AZURE_AI_API_KEY` and
+`router_config.json` holds the key: keep it out of git. Keys starting with `_` are notes and are ignored; any other unknown key
+is rejected. `AZURE_AI_ENDPOINT`, `AZURE_AI_API_KEY` and
 `MODEL_ROUTER_AUTH` override it; `MODEL_ROUTER_CONFIG` points at another file. Unknown keys are rejected.
 Prices in `router_config.example.json` are USD per 1M tokens. The GPT models use Azure Global Standard
 rates from the Azure Retail Prices API (checked 2026-12-15); Data Zone and Regional deployments cost about 10%
