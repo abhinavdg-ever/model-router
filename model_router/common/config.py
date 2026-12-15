@@ -15,7 +15,12 @@ ENV_OVERRIDES = {
     "AZURE_AI_ENDPOINT": "azure_endpoint",
     "AZURE_AI_API_KEY": "azure_api_key",
     "MODEL_ROUTER_AUTH": "auth_method",
+    # the standard azure-identity names, so one service principal serves every tool
+    "AZURE_TENANT_ID": "entra_tenant_id",
+    "AZURE_CLIENT_ID": "entra_client_id",
+    "AZURE_CLIENT_SECRET": "entra_client_secret",
 }
+SECRETS = {"azure_api_key", "entra_client_secret"}
 
 
 class RedactionConfig(BaseModel):
@@ -60,6 +65,12 @@ class RouterConfig(BaseModel):
     auth_method: Literal["api_key", "entra_id"] = "api_key"
     azure_api_key: SecretStr | None = None
     entra_scope: str = "https://cognitiveservices.azure.com/.default"
+    # auth_method "entra_id": tenant + client + secret = a service principal (app registration);
+    # client alone = a user-assigned managed identity; none = DefaultAzureCredential (az login,
+    # managed identity, AZURE_* environment variables). Works for Azure OpenAI and Claude alike.
+    entra_tenant_id: str = ""
+    entra_client_id: str = ""
+    entra_client_secret: SecretStr | None = None
     anthropic_version: str = "2023-06-01"
     timeout_s: float = 60
     max_retries: int = Field(3, ge=0)
@@ -82,10 +93,15 @@ class RouterConfig(BaseModel):
     def api_key(self) -> str:
         return self.azure_api_key.get_secret_value() if self.azure_api_key else ""
 
+    @property
+    def client_secret(self) -> str:
+        return self.entra_client_secret.get_secret_value() if self.entra_client_secret else ""
+
     def safe(self) -> dict[str, Any]:
         """Settings without secrets, for logs and `python -m model_router check`."""
-        out = self.model_dump(mode="json", exclude={"azure_api_key"})
+        out = self.model_dump(mode="json", exclude=SECRETS)
         out["azure_api_key_set"] = bool(self.api_key)
+        out["entra_client_secret_set"] = bool(self.client_secret)
         return out
 
     @classmethod
@@ -105,6 +121,7 @@ class RouterConfig(BaseModel):
     def with_env(self) -> "RouterConfig":
         data = self.model_dump()
         data["azure_api_key"] = self.api_key or None
+        data["entra_client_secret"] = self.client_secret or None
         return RouterConfig(**_with_env(data))
 
 

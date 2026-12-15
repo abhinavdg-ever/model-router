@@ -28,6 +28,23 @@ more. Claude uses Anthropic's list price, which is how Foundry bills it through 
 uses the longest matching prefix, so give each model variant its own entry, and map custom deployment
 names in `deployments`.
 
+## Entra ID instead of an API key
+
+Set `"auth_method": "entra_id"` (or `MODEL_ROUTER_AUTH=entra_id`) and `pip install azure-identity`. Both Azure
+OpenAI and Claude deployments then get `Authorization: Bearer <token>` for `entra_scope` instead of the key.
+Which identity is used:
+
+| Settings | Credential |
+| --- | --- |
+| `entra_tenant_id` + `entra_client_id` + `entra_client_secret` | Service principal (app registration) |
+| `entra_client_id` only | User-assigned managed identity |
+| none | `DefaultAzureCredential`: `az login`, managed identity, or `AZURE_*` environment variables |
+
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` override the file. The identity needs the
+**Cognitive Services OpenAI User** (or **Azure AI User**) role on the resource. Tokens are cached until 5
+minutes before expiry. `python -m model_router check` shows which credential is in use (never the secret).
+A refused token is `kind=auth_error`; a missing package or an incomplete service principal is `kind=config`.
+
 ## Use
 
 ```python

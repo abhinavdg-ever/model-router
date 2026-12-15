@@ -81,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if status.connected else 1
 
     if args.command == "check":
-        out: dict[str, Any] = {"config": cfg.safe(), "connection": router.check_connection().model_dump()}
+        out: dict[str, Any] = {"config": cfg.safe(), "auth": router.auth.describe(),
+                               "connection": router.check_connection().model_dump()}
         ok = out["connection"]["connected"]
         if args.model:
             res = router.run(args.model, "Reply with the single word OK.", "Say OK.", max_tokens=16)

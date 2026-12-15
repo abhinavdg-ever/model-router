@@ -11,7 +11,8 @@ from model_router.redaction import Redactor  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch, tmp_path):
-    for var in ("AZURE_AI_ENDPOINT", "AZURE_AI_API_KEY", "MODEL_ROUTER_AUTH"):
+    for var in ("AZURE_AI_ENDPOINT", "AZURE_AI_API_KEY", "MODEL_ROUTER_AUTH", "AZURE_TENANT_ID", "AZURE_CLIENT_ID",
+                "AZURE_CLIENT_SECRET"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("MODEL_ROUTER_CONFIG", str(tmp_path / "absent.json"))   # never read the real key
 

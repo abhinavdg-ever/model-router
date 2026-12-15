@@ -5,7 +5,7 @@ phileas-redact==1.*
 spacy==3.8.*
 # then: python -m spacy download en_core_web_sm
 
-# Optional: Entra ID (az login / managed identity) instead of an API key
+# Optional: auth_method "entra_id" (service principal, managed identity or az login) instead of an API key
 # azure-identity==1.*
 
 # Tests
