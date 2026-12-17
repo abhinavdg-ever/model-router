@@ -213,6 +213,14 @@ Files (patient files redacted, SOPs not):
 curl http://127.0.0.1:8080/v1/run/files -H "X-API-Key: <key or access password>" -F model=gpt-4o -F "system=Answer in one line." -F "user=What was the HbA1c?" -F attachments=@note.pdf -F documents=@sop.docx
 ```
 
+Is a model deployed? `GET /v1/deployments/gpt-4o` (or `POST /v1/deployments/check` with
+`{"models": ["gpt-4o", "claude-haiku-4-5"]}`) returns `deployed: true`, `false` (not on your resource)
+or `null` (could not tell: Azure key, network).
+
+```bash
+curl http://127.0.0.1:8080/v1/deployments/gpt-4o -H "X-API-Key: <key or access password>"
+```
+
 Every response carries a `request_id` (yours, from `request_id` or an `X-Request-ID` header, or a
 generated one). Tokens and cost for it: `GET /v1/usage/{request_id}`; the latest IDs: `GET /v1/usage`.
 To keep them past a restart add `-e MODEL_ROUTER_API_USAGE_LOG=/data/usage.jsonl -v router-usage:/data`

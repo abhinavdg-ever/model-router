@@ -51,12 +51,6 @@ class RedactRequest(BaseModel):
     phi: dict[str, Any] | None = None
 
 
-class DeploymentsRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"models": ["gpt-4o", "claude-haiku-4-5"]}]})
-
-    models: list[str] = Field(min_length=1, max_length=50)
-
-
 class CostRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -67,5 +61,5 @@ class CostRequest(BaseModel):
     cache_write_tokens: int = Field(default=0, ge=0)
 
 
-__all__ = ["CostRequest", "Detection", "DeploymentStatus", "DeploymentsRequest", "RedactRequest", "RunRequest",
+__all__ = ["CostRequest", "Detection", "DeploymentStatus", "RedactRequest", "RunRequest",
            "RunResponse"]

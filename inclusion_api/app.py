@@ -13,7 +13,8 @@ from model_router import ModelRouter
 from model_router.common.envfile import load_env_file
 from router_api.files import read_limited, extract_text, to_docs
 from router_api.security import require_auth
-from router_api.service import build_app, router_of
+from router_api.service import build_app
+from router_api.service_deps import router_of
 from router_api.settings import ApiSettings
 from router_api.usage import record, request_id_for
 from inclusion_api.decide import PatientError, decide
@@ -103,5 +104,6 @@ def create_app(router: ModelRouter | None = None, settings: ApiSettings | None =
         load_env_file()
         settings = ApiSettings.from_env(PREFIX, port=8081)
     return build_app(title="inclusion-exclusion", version=VERSION, settings=settings, routers=[v1], router=router,
+                     default_models=lambda: [_default_model()],
                      description="Which documents to retrieve for a service note, by the SOPs. Patient details "
                                  "are removed locally before any model call. Authorize with an X-API-Key.")

@@ -106,6 +106,19 @@ curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: $KEY"
   its own. For billing or audit, set `INCLUSION_API_USAGE_LOG=/data/usage.jsonl`: every call is also
   appended there as one JSON line. In Docker, mount a volume at that folder.
 
+## Is the model deployed?
+
+```bash
+curl http://127.0.0.1:8081/v1/deployments -H "X-API-Key: $KEY"                 # the model this service uses (INCLUSION_API_MODEL)
+curl http://127.0.0.1:8081/v1/deployments/claude-sonnet-4-5 -H "X-API-Key: $KEY" # any deployment
+curl http://127.0.0.1:8081/v1/connection -H "X-API-Key: $KEY"                  # endpoint reachable, no model call
+```
+
+`deployed` is `true`, `false` (404, the name does not exist on the resource) or `null` (could not tell:
+wrong Azure key, network). Each check sends a one-word prompt with a 1-token answer: no patient data,
+a fraction of a cent. `POST /v1/deployments/check` with `{"models": [...]}` checks several at once.
+Run it after deploying and before sending real traffic.
+
 ## How it works
 
 - The name and DOB become the known identifiers for redaction, so every form of the name (`GONZALEZ,

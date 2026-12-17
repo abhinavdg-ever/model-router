@@ -34,7 +34,7 @@ class Azure:
         self.bodies, self.answer = [], decision()
 
     def __call__(self, request):
-        self.bodies.append(json.loads(request.content))
+        self.bodies.append(json.loads(request.content) if request.content else None)
         return httpx.Response(200, json={"model": "gpt-4o", "choices": [{"message": {
             "content": json.dumps(self.answer)}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 900, "completion_tokens": 120}})
@@ -250,3 +250,17 @@ def test_password_callers_see_only_their_own_usage(azure):
         assert c.get("/v1/usage/R-A", headers={"X-API-Key": "alice-password-123"}).json()["calls"] == 1
         assert c.get("/v1/usage/R-A", headers={"X-API-Key": "bob-password-12345"}).status_code == 404
         assert c.get("/v1/usage/R-A", headers=H).json()["records"][0]["caller"] == "password:alice"
+
+
+# ---- deployment checks
+
+def test_deployment_checks(client, azure, monkeypatch):
+    assert client.get("/v1/deployments").status_code == 401
+    monkeypatch.setenv("INCLUSION_API_MODEL", "gpt-4.1")
+    got = client.get("/v1/deployments", headers=H).json()
+    assert [(d["model"], d["deployed"]) for d in got] == [("gpt-4.1", True)]
+    assert azure.bodies[-1]["model"] == "gpt-4.1" and azure.bodies[-1]["messages"][-1]["content"] == "ping"
+    assert client.get("/v1/deployments/claude-haiku-4-5", headers=H).json()["provider"] == "azure-claude"
+    got = client.post("/v1/deployments/check", headers=H, json={"models": ["gpt-4o", "gpt-5"]}).json()
+    assert [d["model"] for d in got] == ["gpt-4o", "gpt-5"]
+    assert client.get("/v1/connection", headers=H).status_code == 200

@@ -313,3 +313,7 @@ def test_run_usage_by_request_id(client):
     r = client.post("/v1/run/files", headers=H, data={"model": "gpt-4o", "system": "s", "user": "q"},
                     files=[("attachments", ("n.txt", b"x note", "text/plain"))])
     assert client.get(f"/v1/usage/{r.json()['request_id']}", headers=H).json()["records"][0]["route"] == "/v1/run/files"
+
+
+def test_router_api_has_no_default_models_route(client):
+    assert client.get("/v1/deployments", headers=H).status_code in (404, 405)

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Requ
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from model_router import UNSET, ConnectionStatus, Cost, Detection, DeploymentStatus, Doc, KnownPHI, Message, \
+from model_router import UNSET, Cost, Detection, Doc, KnownPHI, Message, \
     ModelRouter, Usage
 from model_router.common.envfile import load_env_file
 from model_router.common.pricing import compute_cost
@@ -20,8 +20,9 @@ from model_router.redaction import RedactionError
 from router_api.files import to_docs
 from router_api.schema_model import SchemaError, model_from_schema
 from router_api.security import require_auth
-from router_api.service import build_app, router_of
-from router_api.schemas import CostRequest, DeploymentsRequest, RedactRequest, RunRequest, RunResponse
+from router_api.service import build_app
+from router_api.service_deps import router_of
+from router_api.schemas import CostRequest, RedactRequest, RunRequest, RunResponse
 from router_api.settings import ApiSettings
 from router_api.usage import record, request_id_for
 
@@ -152,24 +153,6 @@ async def redact_file(request: Request, file: UploadFile = File(...),
     docs = await to_docs([file], int(settings.max_file_mb * 1024 * 1024))
     details = _json_field(phi, "phi")
     return await run_in_threadpool(_detect, router, docs[0].content, details)
-
-
-@v1.get("/deployments/{model}", response_model=DeploymentStatus, tags=["deployments"],
-        summary="Is this deployment there? One 1-token probe")
-def deployment(model: str, router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
-    return router.check_deployment(model)
-
-
-@v1.post("/deployments/check", response_model=list[DeploymentStatus], tags=["deployments"],
-         summary="Check several deployments at once")
-def deployments(body: DeploymentsRequest, router: ModelRouter = Depends(router_of)) -> list[DeploymentStatus]:
-    return router.check_deployments(body.models)
-
-
-@v1.get("/connection", response_model=ConnectionStatus, tags=["deployments"],
-        summary="Can the Azure endpoint be reached? No model call")
-def connection(router: ModelRouter = Depends(router_of)) -> ConnectionStatus:
-    return router.check_connection()
 
 
 @v1.post("/cost", response_model=Cost, tags=["pricing"], summary="Price a token count")

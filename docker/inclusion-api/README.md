@@ -235,6 +235,17 @@ The answer lists `inclusion` and `exclusion` rules with `candidate_ids`, plus `n
 `unassigned_ids` and `conflicting_ids` for a person to look at. The patient name and DOB are removed
 before sending; the model gets the age instead of the DOB.
 
+**Is the model deployed?**
+
+```bash
+curl http://127.0.0.1:8081/v1/deployments -H "X-API-Key: <key or access password>"
+```
+
+Returns `deployed: true` for the model this service uses (`INCLUSION_API_MODEL`, default `gpt-4o`),
+`false` if that deployment does not exist on your Azure resource, `null` when it could not tell (wrong
+Azure key, no network). Any other model: `/v1/deployments/<name>`. Run it right after starting the
+container.
+
 **Tokens and cost for a request ID:**
 
 ```bash

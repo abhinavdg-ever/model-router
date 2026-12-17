@@ -3,7 +3,7 @@ responses, validation errors without the submitted values, and one ModelRouter p
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -15,6 +15,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from model_router import ModelRouter
+from router_api.deployments import deployment_routes
 from router_api.security import require_auth, require_docs_login
 from router_api.settings import ApiSettings
 from router_api.usage import UsageLog, usage_routes
@@ -22,12 +23,8 @@ from router_api.usage import UsageLog, usage_routes
 log = logging.getLogger("model_router.api")
 
 
-def router_of(request: Request) -> ModelRouter:
-    return request.app.state.router
-
-
 def build_app(*, title: str, version: str, description: str, settings: ApiSettings, routers: Iterable[APIRouter],
-              router: ModelRouter | None = None) -> FastAPI:
+              router: ModelRouter | None = None, default_models: Callable[[], list[str]] | None = None) -> FastAPI:
     settings.check()
 
     @asynccontextmanager
@@ -44,6 +41,7 @@ def build_app(*, title: str, version: str, description: str, settings: ApiSettin
     app.state.usage = UsageLog(settings.usage_log)
     for r in routers:
         app.include_router(r)
+    app.include_router(deployment_routes(Depends(require_auth), default_models))
     app.include_router(usage_routes(Depends(require_auth)))
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],

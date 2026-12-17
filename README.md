@@ -279,6 +279,7 @@ curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: $KEY"      # 
   `unassigned_ids` / `conflicting_ids` for anything that needs a person.
 - The name and DOB are removed before sending; the model sees `[NAME_1], age 46`.
 - SOPs can be uploaded as PDF or DOCX on `/v1/inclusion-exclusion/files`.
+- `GET /v1/deployments` checks that the model it uses is deployed; `/v1/deployments/<name>` any other.
 
 Full reference: [inclusion_api/README.md](inclusion_api/README.md).
 
