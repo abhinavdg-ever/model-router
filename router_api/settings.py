@@ -1,0 +1,45 @@
+"""API settings, all from the environment. Model and Azure settings stay in router_config.json."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+
+def _flag(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass(frozen=True)
+class ApiSettings:
+    api_keys: tuple[str, ...] = ()
+    allow_no_auth: bool = False          # local development only: every request is accepted
+    docs_enabled: bool = True
+    max_file_mb: float = 10.0
+    max_files: int = 20
+    host: str = "127.0.0.1"
+    port: int = 8080
+    cors_origins: tuple[str, ...] = field(default_factory=tuple)
+
+    @classmethod
+    def from_env(cls) -> "ApiSettings":
+        keys = tuple(k.strip() for k in os.environ.get("MODEL_ROUTER_API_KEYS", "").split(",") if k.strip())
+        origins = tuple(o.strip() for o in os.environ.get("MODEL_ROUTER_API_CORS", "").split(",") if o.strip())
+        return cls(api_keys=keys,
+                   allow_no_auth=_flag("MODEL_ROUTER_API_NO_AUTH", False),
+                   docs_enabled=_flag("MODEL_ROUTER_API_DOCS", True),
+                   max_file_mb=float(os.environ.get("MODEL_ROUTER_API_MAX_FILE_MB", "10")),
+                   max_files=int(os.environ.get("MODEL_ROUTER_API_MAX_FILES", "20")),
+                   host=os.environ.get("MODEL_ROUTER_API_HOST", "127.0.0.1"),
+                   port=int(os.environ.get("MODEL_ROUTER_API_PORT", "8080")),
+                   cors_origins=origins)
+
+    def check(self) -> None:
+        """Refuse to start without keys: PHI goes through this service."""
+        if not self.api_keys and not self.allow_no_auth:
+            raise RuntimeError("Set MODEL_ROUTER_API_KEYS (comma-separated). For local development only, "
+                               "MODEL_ROUTER_API_NO_AUTH=true turns authentication off.")
+        short = [k for k in self.api_keys if len(k) < 24]
+        if short:
+            raise RuntimeError("Every API key in MODEL_ROUTER_API_KEYS needs at least 24 characters "
+                               "(python -c \"import secrets; print(secrets.token_urlsafe(32))\")")

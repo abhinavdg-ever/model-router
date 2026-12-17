@@ -135,3 +135,12 @@ def test_gazetteer_with_evidence(text, value):
 @pytest.mark.parametrize("text", ["Sharma reviewed the chart", "Grace period ends Friday", "abhinav for x"])
 def test_gazetteer_without_evidence(text):
     assert kinds(D5, text) == []
+
+
+@pytest.mark.parametrize("text", ["Summarise", "Translate", "Review"])
+def test_spacy_lone_word_is_not_a_name(redactor, text):
+    assert kinds(NamesNerDetector(), text) == []
+
+
+def test_spacy_lone_listed_name_still_counts(redactor):
+    assert kinds(NamesNerDetector(), "Gonzalez") == [("name", "Gonzalez")]

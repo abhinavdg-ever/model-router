@@ -14,8 +14,8 @@ from model_router.common.config import RouterConfig
 from model_router.common.http import Http
 from model_router.common.logging import log, log_result, warn_once
 from model_router.common.pricing import compute_cost
-from model_router.common.schemas import (ConnectionStatus, Detection, Doc, ErrorInfo, KnownPHI, LLMResult, Message,
-                                         RedactionReport, Usage)
+from model_router.common.schemas import (ConnectionStatus, DeploymentStatus, Detection, Doc, ErrorInfo, KnownPHI,
+                                         LLMResult, Message, RedactionReport)
 from model_router.prompt import PromptParts, assemble
 from model_router.providers import ProviderRequest, provider_for
 from model_router.redaction import RedactionError, Redactor
@@ -45,19 +45,17 @@ class ModelRouter:
         self._redactor_error: str | None = None
         try:
             self.redactor = Redactor(self.config.redaction)
-        except Exception as e:   # bad regex in extra_patterns etc.: every call reports kind=config
+        except Exception as e:   # a bad regex in extra_patterns: every call reports a config error
             self._redactor_error = f"redaction config: {e}"
         rc = self.config.redaction
         if self.redactor and rc.enabled and rc.preload_ner and rc.name_engine == "spacy_sm":
             try:
                 self.redactor.preload()
-            except Exception as e:   # calls will fail closed with kind=redaction
+            except Exception as e:   # calls then fail closed as redaction errors
                 log.warning("spaCy model not loaded at startup: %s", e)
 
     def close(self) -> None:
         self.http.close()
-
-    # ---- public
 
     def run(self, model: str, system: str, user: str, *, documents: list[Doc] | None = None,
             attachments: list[Doc] | None = None, response_model: type[BaseModel] | None = None,
@@ -85,6 +83,20 @@ class ModelRouter:
             raise RedactionError(self._redactor_error or "redaction unavailable")
         return self.redactor.detect(text, phi)
 
+    def check_deployment(self, model: str) -> DeploymentStatus:
+        """Whether the deployment answers, from one 1-token probe. Never raises."""
+        from model_router.deployments import check_deployment
+        try:
+            return check_deployment(self, model)
+        except Exception as e:
+            return DeploymentStatus(model=model, provider=provider_for(model).name, kind="error",
+                                    detail=type(e).__name__)
+
+    def check_deployments(self, models: list[str]) -> list[DeploymentStatus]:
+        """Several models in parallel, duplicates dropped, in the order given."""
+        from model_router.deployments import check_deployments
+        return check_deployments(self, models)
+
     def check_connection(self) -> ConnectionStatus:
         if not self.config.azure_endpoint:
             return ConnectionStatus(connected=False, detail="azure_endpoint is not set")
@@ -93,8 +105,6 @@ class ModelRouter:
         except (AuthConfigError, AuthError) as e:
             return ConnectionStatus(connected=False, detail=str(e))
         return self.http.check_connection(headers)
-
-    # ---- stages
 
     @staticmethod
     def _fail(result: LLMResult[Any], kind: str, message: str, status: int | None = None,

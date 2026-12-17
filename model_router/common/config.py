@@ -75,9 +75,9 @@ class RouterConfig(_Settings):
     auth_method: Literal["api_key", "entra_id"] = "api_key"
     azure_api_key: SecretStr | None = None
     entra_scope: str = "https://cognitiveservices.azure.com/.default"
-    # auth_method "entra_id": tenant + client + secret = a service principal (app registration);
-    # client alone = a user-assigned managed identity; none = DefaultAzureCredential (az login,
-    # managed identity, AZURE_* environment variables). Works for Azure OpenAI and Claude alike.
+    # For auth_method entra_id. Tenant, client and secret together select a service principal; the
+    # client alone selects a user-assigned managed identity; none of them falls back to
+    # DefaultAzureCredential. Applies to Azure OpenAI and Claude alike.
     entra_tenant_id: str = ""
     entra_client_id: str = ""
     entra_client_secret: SecretStr | None = None

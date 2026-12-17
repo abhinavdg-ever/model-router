@@ -7,12 +7,13 @@
 
 Docs: model_router/README.md
 """
-from model_router.api import arouter_run, get_router, router_detect, router_run, set_router
+from model_router.api import (arouter_run, get_router, router_check_deployment, router_detect, router_run,
+                              set_router)
 from model_router.common.config import RedactionConfig, RouterConfig
-from model_router.common.schemas import (ConnectionStatus, Cost, Detection, Doc, ErrorInfo, KnownPHI, LLMResult,
+from model_router.common.schemas import (ConnectionStatus, Cost, DeploymentStatus, Detection, Doc, ErrorInfo, KnownPHI, LLMResult,
                                          Message, RedactionReport, Usage)
 from model_router.router import UNSET, ModelRouter
 
 __all__ = ["router_run", "arouter_run", "router_detect", "ModelRouter", "KnownPHI", "Doc", "Message", "LLMResult",
            "RouterConfig", "RedactionConfig", "Usage", "Cost", "RedactionReport", "ErrorInfo", "ConnectionStatus",
-           "Detection", "UNSET", "get_router", "set_router"]
+           "Detection", "DeploymentStatus", "UNSET", "get_router", "set_router", "router_check_deployment"]

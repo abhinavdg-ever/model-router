@@ -13,10 +13,10 @@ from model_router.prompt import NOTICE
 @dataclass
 class ProviderRequest:
     model: str
-    system: str                  # instructions (+ placeholder notice)
-    documents_block: str | None  # <documents>...</documents>, cacheable
-    messages: list[Message]      # history + final user turn (attachments + question)
-    schema: tuple[str, dict, str] | None   # (name, schema, description)
+    system: str                  # instructions, then the placeholder notice when one applies
+    documents_block: str | None  # the documents block; cacheable
+    messages: list[Message]      # history, then the final user turn with attachments and question
+    schema: tuple[str, dict, str] | None   # name, JSON schema and description
     temperature: float | None
     max_tokens: int
     dropped_params: list[str] = field(default_factory=list)   # set by the parameter fallback
@@ -38,9 +38,11 @@ class Provider(Protocol):
     name: str
     key_header: str
 
-    def build(self, req: ProviderRequest, cfg: RouterConfig) -> tuple[str, dict, dict]: ...  # url, headers, body
+    def build(self, req: ProviderRequest, cfg: RouterConfig) -> tuple[str, dict, dict]:
+        """The URL, headers and JSON body for one request."""
 
-    def parse(self, body: dict) -> ProviderResponse: ...
+    def parse(self, body: dict) -> ProviderResponse:
+        """Text, usage and stop reason from a 200 response body."""
 
 
 def split_notice(system: str) -> tuple[str, str | None]:

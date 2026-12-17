@@ -73,6 +73,22 @@ Other entry points: `await arouter_run(...)` (same arguments), `router_detect(te
 and `ModelRouter(RouterConfig(...))` with `.run()`, `.detect()`, `.check_connection()` for services and
 tests with their own config.
 
+### Is a model deployed?
+
+```python
+from model_router import router_check_deployment, get_router
+
+s = router_check_deployment("gpt-4o")      # DeploymentStatus
+s.deployed     # True, False, or None when it could not be told
+s.kind         # None | not_deployed | auth_error | unreachable | config | rate_limited | bad_request
+get_router().check_deployments(["gpt-4o", "claude-haiku-4-5"])   # in parallel, in the order given
+```
+
+Each check sends a fixed one-word prompt with `max_tokens` 1: no PHI, a few tokens of cost. 200, 429 and
+other 400s mean the deployment exists; 404 or `DeploymentNotFound` means it does not; 401/403 and network
+errors leave `deployed` as `None`. `check_connection()` only reaches the resource and costs nothing, but
+cannot tell whether a given deployment exists.
+
 | Argument | Default | |
 | --- | --- | --- |
 | `model`, `system`, `user` | required | `system` is not redacted; `user` is |
@@ -131,7 +147,7 @@ Each rule has a test in `tests/test_router.py`.
 
 ```bash
 python -m model_router connection
-python -m model_router check gpt-4o                       # config (no secrets) + a one-word test call
+python -m model_router check gpt-4o claude-haiku-4-5      # config (no secrets), connection, deployed or not
 python -m model_router redact "Pt: RAO, SURESH | Mob 98450 12345" --phi '{"firstname": "Suresh"}'
 python -m model_router cost gpt-4o --input 1450 --output 190
 python -m model_router run gpt-4o --user "Which LOINC code is HbA1c?" --summary

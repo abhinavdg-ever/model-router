@@ -30,7 +30,7 @@ class Redacts(Protocol):
 @dataclass
 class PromptParts:
     system: str                      # instructions, plus the notice when something was redacted
-    documents_block: str | None      # <documents>...</documents>, cacheable
+    documents_block: str | None      # the documents block; cacheable
     messages: list[Message] = field(default_factory=list)
     notice: bool = False
 

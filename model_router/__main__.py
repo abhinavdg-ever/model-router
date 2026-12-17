@@ -1,7 +1,7 @@
 """Command line. Prints JSON; exits 0 on success, 1 on failure.
 
     python -m model_router connection                      # can we reach the endpoint?
-    python -m model_router check gpt-4o                    # is this deployment answering?
+    python -m model_router check gpt-4o claude-haiku-4-5   # are these deployed?
     python -m model_router redact "Records for Abhinav - Ph: 8105674887" [--phi '{"firstname": "Abhinav"}']
     python -m model_router cost gpt-4o --input 1200 --output 300 [--cached 0]
     python -m model_router run gpt-4o --system "Be brief." --user "Which LOINC code is HbA1c?" [--phi ...]
@@ -32,8 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="path to router_config.json")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("connection", help="GET {endpoint}/openai/v1/models; no model call")
-    p = sub.add_parser("check", help="config summary (no secrets) and a one-line test call")
-    p.add_argument("model", nargs="?")
+    p = sub.add_parser("check", help="config summary (no secrets), connection, and whether each model is deployed")
+    p.add_argument("models", nargs="*")
     p = sub.add_parser("redact", help="redact text locally; nothing is sent")
     p.add_argument("text")
     p.add_argument("--phi", help="request details as JSON")
@@ -84,11 +84,9 @@ def main(argv: list[str] | None = None) -> int:
         out: dict[str, Any] = {"config": cfg.safe(), "auth": router.auth.describe(),
                                "connection": router.check_connection().model_dump()}
         ok = out["connection"]["connected"]
-        if args.model:
-            res = router.run(args.model, "Reply with the single word OK.", "Say OK.", max_tokens=16)
-            out["model"] = {"deployed": res.ok, "error": res.error.model_dump() if res.error else None,
-                            "text": res.text, "usage": res.usage.model_dump(), "cost": res.cost.model_dump()}
-            ok = ok and res.ok
+        if args.models:
+            out["deployments"] = [s.model_dump() for s in router.check_deployments(args.models)]
+            ok = ok and all(s["deployed"] for s in out["deployments"])
         _print(out)
         return 0 if ok else 1
 

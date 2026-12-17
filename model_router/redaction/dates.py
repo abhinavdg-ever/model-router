@@ -19,17 +19,17 @@ _ORD = r"(?:st|nd|rd|th)?"
 _YEAR = r"(\d{4}|\d{2})"
 
 PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    # 1980-03-14, 1980/03/14, 1980.03.14
+    # year first, with dashes, slashes or dots
     ("ymd", re.compile(r"(?<![\d/.-])(\d{4})([/.-])(\d{1,2})\2(\d{1,2})(?!\d|[/.-]\d)")),
-    # 14/03/1980, 03-14-80, 3.14.1980 (day/month order unknown)
+    # day and month in either order, two- or four-digit year
     ("dmy_or_mdy", re.compile(r"(?<![\d/.-])(\d{1,2})([/.-])(\d{1,2})\2" + _YEAR + r"(?!\d|[/.-]\d)")),
-    # 14 March 1980, 14th of Mar 1980, 14-Mar-80
+    # day, month name, year; ordinals and "of" allowed
     ("d_mon_y", re.compile(r"(?i)(?<![\w])(\d{1,2})" + _ORD + r"(?:[\s-]+of)?[\s-]+(" + _MON + r")\.?,?[\s-]+"
                            + _YEAR + r"(?![\w])")),
-    # Mar 14, 1980; March 14th 1980; Mar-14-1980
+    # month name, day, year
     ("mon_d_y", re.compile(r"(?i)(?<![\w])(" + _MON + r")\.?[\s-]+(\d{1,2})" + _ORD + r",?[\s-]+"
                            + _YEAR + r"(?![\w])")),
-    # 19800314
+    # eight digits, year first
     ("compact", re.compile(r"(?<![\w])(19\d{2}|20\d{2})(\d{2})(\d{2})(?![\w])")),
 ]
 

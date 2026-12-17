@@ -21,9 +21,21 @@ res = router_run("gpt-4o", system="Be brief.", user="Get all Medical records for
 res.ok, res.text, res.redaction.sent, res.found_phi(), res.usage, res.cost.usd
 ```
 
+## HTTP API
+
+`router_api/` serves the same calls over HTTP (FastAPI), with file uploads and Swagger behind a login:
+
+```bash
+pip install -r router_api/requirements.txt
+export MODEL_ROUTER_API_KEYS="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python -m router_api       # http://127.0.0.1:8080/docs, password = the key
+```
+
+See [router_api/README.md](router_api/README.md).
+
 - Package reference, security rules, CLI and tests: [model_router/README.md](model_router/README.md)
 - Overview and usage guide: [docs/model_router/MODEL_ROUTER_GUIDE.md](docs/model_router/MODEL_ROUTER_GUIDE.md)
   ([.docx](docs/model_router/Model%20Router%20Architecture%20and%20Usage%20Guide.docx))
 - Implementation specification: [docs/model_router/MODEL_ROUTER_SPEC.md](docs/model_router/MODEL_ROUTER_SPEC.md)
 
-Tests: `pytest -q model_router/tests` (offline). All identities in examples and fixtures are synthetic.
+Tests: `pytest -q model_router/tests router_api/tests` (offline). All identities in examples and fixtures are synthetic.

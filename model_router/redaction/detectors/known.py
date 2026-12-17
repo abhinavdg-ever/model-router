@@ -13,13 +13,13 @@ from model_router.redaction.detectors.gazetteer import common_words
 from model_router.redaction.spans import Span
 
 HONORIFICS = {"mr", "mrs", "ms", "miss", "mx", "dr", "prof", "jr", "sr", "ii", "iii", "iv", "shri", "smt"}
-NAME_SEP = r"[\s,]+(?:[A-Z]\.?[\s,]+)?"   # spaces/commas, optional middle initial
-MAX_PARTS = 4                             # 4 parts -> 64 orderings; plenty for one person
+NAME_SEP = r"[\s,]+(?:[A-Z]\.?[\s,]+)?"   # spaces or commas, then an optional middle initial
+MAX_PARTS = 4                             # four parts give 64 orderings, plenty for one person
 
 
 @dataclass(frozen=True)
 class KnownPatterns:
-    names: tuple[tuple[str, re.Pattern[str]], ...]      # (key, pattern) per person
+    names: tuple[tuple[str, re.Pattern[str]], ...]      # one key and pattern per person
     dob: object | None
     phone: tuple[str, re.Pattern[str]] | None
     mrn: tuple[str, re.Pattern[str]] | None
@@ -42,7 +42,7 @@ def name_parts(*values: str | None) -> list[str]:
 
 
 def _part_regex(part: str, common: frozenset[str]) -> str:
-    if part.lower() in common:   # "Will", "Hope": only Title or UPPER case counts
+    if part.lower() in common:   # common words such as Will or Hope count only in Title or UPPER case
         return f"(?:{re.escape(part.capitalize())}|{re.escape(part.upper())})"
     return f"(?i:{re.escape(part)})"
 
@@ -54,7 +54,7 @@ def _person_regex(parts: list[str], common: frozenset[str]) -> re.Pattern[str] |
     alternatives = []
     for size in range(len(pieces), 1, -1):
         alternatives += [NAME_SEP.join(combo) for combo in permutations(pieces, size)]
-    # an initial for one part before another part: "A. Kumar", "A Kumar"
+    # an initial for one part before another part, as in A. Kumar
     alternatives += [f"{re.escape(a[0].upper())}\\.?[\\s]+{pb}" for a in parts for b, pb in zip(parts, pieces)
                      if a is not b]
     alternatives += pieces

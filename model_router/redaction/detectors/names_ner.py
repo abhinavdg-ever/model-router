@@ -7,12 +7,12 @@ from typing import Any
 
 from model_router.common.schemas import KnownPHI
 from model_router.redaction.detectors.base import PRIORITY, name_key
-from model_router.redaction.detectors.gazetteer import allowlist, common_words
+from model_router.redaction.detectors.gazetteer import allowlist, common_words, first_names, last_names
 from model_router.redaction.spans import Span
 
 MODEL = "en_core_web_sm"
-# The spec's exclude list plus tok2vec: in en_core_web_sm the ner component has its own embedding
-# layer, so the shared tok2vec only feeds the tagger/parser. Same entities, ~3x faster.
+# tok2vec is excluded too: in en_core_web_sm the ner component has its own embedding layer and the
+# shared tok2vec only feeds the tagger and parser. Same entities, about three times faster.
 EXCLUDE = ["tok2vec", "parser", "lemmatizer", "attribute_ruler", "tagger", "senter"]
 CHUNK = 100_000
 LEADING_TITLE = re.compile(r"^(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Shri|Smt|Kumari)\.?\s+|(?:Patient|Pt|Member|Mother|"
@@ -66,6 +66,7 @@ class NamesNerDetector:
     def __init__(self, allowlist_path: str | None = None) -> None:
         self.allow = allowlist(allowlist_path)
         self.common = common_words()
+        self.names = first_names() | last_names()
 
     def detect(self, text: str, phi: KnownPHI | None = None) -> list[Span]:
         if not text or not text.strip():
@@ -77,7 +78,7 @@ class NamesNerDetector:
                 if ent.label_ != "PERSON":
                     continue
                 span = self._clean(piece, ent.start_char, ent.end_char)
-                if span and self._keep(piece[span[0]:span[1]]):
+                if span and self._keep(piece[span[0]:span[1]], whole=piece.strip() == piece[span[0]:span[1]]):
                     s, e = span[0] + offset, span[1] + offset
                     spans.append(Span(s, e, "name", name_key(text[s:e]), PRIORITY[self.name], self.name))
         return spans
@@ -93,12 +94,14 @@ class NamesNerDetector:
             end = start + trail.start()
         return (start, end) if end > start else None
 
-    def _keep(self, value: str) -> bool:
+    def _keep(self, value: str, whole: bool = False) -> bool:
         tokens = value.replace(",", " ").split()
+        if whole and len(tokens) == 1 and tokens[0].lower() not in self.names:
+            return False   # spaCy calls a lone capitalised word a person: "Summarise" on its own
         if not tokens or any(c.isdigit() for c in value):
             return False
         if len(tokens) == 1 and (len(tokens[0]) < 3 or tokens[0].strip(".'’").lower() in self.common):
-            return False   # "Email", "Plan": one common word is not a name on spaCy's word alone
+            return False   # a single common word such as Email or Plan is not a name on spaCy's word alone
         if value.isupper() and len(value.replace(" ", "")) <= 4:
             return False
         return not all(t.strip(".'’").lower() in self.allow for t in tokens)

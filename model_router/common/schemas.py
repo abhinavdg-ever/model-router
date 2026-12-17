@@ -146,6 +146,18 @@ class ConnectionStatus(BaseModel):
     detail: str = ""
 
 
+class DeploymentStatus(BaseModel):
+    """Whether a deployment answers on the resource. deployed is None when it could not be told
+    (bad credentials, network down, missing config)."""
+    model: str
+    provider: str
+    deployed: bool | None = None
+    status: int | None = None
+    kind: str | None = None
+    detail: str = ""
+    latency_ms: int = 0
+
+
 class DetectedSpan(BaseModel):
     start: int
     end: int
@@ -179,7 +191,7 @@ class LLMResult(BaseModel, Generic[T]):
     error: ErrorInfo | None = None
 
     _vault: Any = PrivateAttr(default=None)       # placeholder -> original; never serialised
-    _restored: bool = PrivateAttr(default=False)  # text/parsed hold real PHI
+    _restored: bool = PrivateAttr(default=False)  # text and parsed hold real PHI
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump(mode="json", serialize_as_any=True)

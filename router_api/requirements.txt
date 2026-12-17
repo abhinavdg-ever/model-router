@@ -1,0 +1,6 @@
+# router_api: the HTTP API. model_router's own requirements come first.
+-r ../model_router/requirements.txt
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pypdf>=4

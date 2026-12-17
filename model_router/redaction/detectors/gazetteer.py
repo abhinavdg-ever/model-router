@@ -73,7 +73,7 @@ class GazetteerDetector:
         if not words:
             return []
         groups: list[list[re.Match[str]]] = []
-        for m in words:   # adjacent candidates ("Suresh Rao", "RAO, SURESH") form one group
+        for m in words:   # adjacent candidates, as in Suresh Rao or RAO, SURESH, form one group
             if groups and GAP.match(text[groups[-1][-1].end():m.start()]):
                 groups[-1].append(m)
             else:

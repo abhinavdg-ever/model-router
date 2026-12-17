@@ -89,8 +89,8 @@ class RedactionSession:
         self.vault = Vault(redactor.cfg.placeholder_format)
         self.counts: Counter[str] = Counter()
         self.last_spans: list[Span] = []
-        self._raw: dict[str, list[Span]] = {}               # text -> detector spans, from prime()
-        self._names: dict[str, tuple[str, re.Pattern[str]]] = {}   # value -> (key, pattern)
+        self._raw: dict[str, list[Span]] = {}               # detector spans per text, filled by prime
+        self._names: dict[str, tuple[str, re.Pattern[str]]] = {}   # name value to its key and pattern
 
     @property
     def total(self) -> int:

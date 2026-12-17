@@ -14,9 +14,9 @@ MERGE_GAP = re.compile(r"^[\s,]*([A-Z]\.?[\s,]*)?$")
 class Span:
     start: int
     end: int            # exclusive
-    kind: str           # name | dob | phone | mrn | email | ssn | id
-    key: str            # vault key: "name:p0", "dob:1980-03-14", "phone:8105674887", "mrn:48213"
-    priority: int       # D1=100, D2=80, D3=60, D5=50, D4=40
+    kind: str           # one of KINDS
+    key: str            # vault key: kind plus the normalised value; same key, same placeholder
+    priority: int       # higher wins; see detectors.base.PRIORITY
     source: str         # detector name, for counts and debugging only
 
     def overlaps(self, other: "Span") -> bool:
@@ -36,8 +36,8 @@ def resolve(spans: Iterable[Span]) -> list[Span]:
             accepted.append(span)
         elif span.kind == "name" and span.priority >= WIDEN_MIN_PRIORITY and len(hits) == 1 \
                 and accepted[hits[0]].kind == "name":
-            # a wider name ("Abhinav Kumar") over a known part ("Abhinav"): widen the winner, keep its key,
-            # so no part of the name is left behind
+            # a wider name over a known part of it: widen the winner and keep its key, so no part
+            # of the name is left behind
             a = accepted[hits[0]]
             wide = replace(a, start=min(a.start, span.start), end=max(a.end, span.end))
             if not any(wide.overlaps(o) for i, o in enumerate(accepted) if i != hits[0]):

@@ -5,7 +5,7 @@ import asyncio
 import threading
 from typing import Any
 
-from model_router.common.schemas import Detection, KnownPHI, LLMResult
+from model_router.common.schemas import DeploymentStatus, Detection, KnownPHI, LLMResult
 from model_router.router import UNSET, ModelRouter
 
 _router: ModelRouter | None = None
@@ -42,6 +42,11 @@ def router_run(model: str, system: str, user: str, *, documents=None, attachment
 async def arouter_run(model: str, system: str, user: str, **kwargs: Any) -> LLMResult[Any]:
     """router_run in a worker thread; same arguments."""
     return await asyncio.to_thread(router_run, model, system, user, **kwargs)
+
+
+def router_check_deployment(model: str) -> DeploymentStatus:
+    """Whether a deployment answers on the resource, from one 1-token probe."""
+    return get_router().check_deployment(model)
 
 
 def router_detect(text: str, phi: KnownPHI | None = None) -> Detection:
