@@ -1,0 +1,46 @@
+name: tests and images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt && python -m spacy download en_core_web_sm
+      - run: pytest -q model_router/tests router_api/tests inclusion_api/tests
+
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {name: model-router, port: 8080, keys: MODEL_ROUTER_API_KEYS}
+          - {name: inclusion-api, port: 8081, keys: INCLUSION_API_KEYS}
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: docker build -f docker/${{ matrix.name }}/Dockerfile -t ${{ matrix.name }}:ci .
+      - name: start, then check health, auth and offline redaction
+        run: |
+          KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+          docker run -d --name svc -p ${{ matrix.port }}:${{ matrix.port }} -e ${{ matrix.keys }}=$KEY ${{ matrix.name }}:ci
+          for i in $(seq 1 60); do curl -sf localhost:${{ matrix.port }}/health && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:${{ matrix.port }}/docs)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u "x:$KEY" localhost:${{ matrix.port }}/docs)" = 200
+          if [ "${{ matrix.name }}" = model-router ]; then
+            curl -sf localhost:8080/v1/redact -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+              -d '{"text": "Get all Medical records for Abhinav - Ph: 8105674887"}' | tee /dev/stderr | grep -q '\[PHONE_1\]'
+          fi
+          test "$(docker inspect -f '{{.Config.User}}' svc)" = 10001
+          docker images ${{ matrix.name }}:ci
+      - if: failure()
+        run: docker logs svc || true

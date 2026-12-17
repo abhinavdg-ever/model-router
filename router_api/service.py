@@ -15,8 +15,9 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from model_router import ModelRouter
-from router_api.security import require_docs_login
+from router_api.security import require_auth, require_docs_login
 from router_api.settings import ApiSettings
+from router_api.usage import UsageLog, usage_routes
 
 log = logging.getLogger("model_router.api")
 
@@ -40,8 +41,10 @@ def build_app(*, title: str, version: str, description: str, settings: ApiSettin
                   redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.router = router
+    app.state.usage = UsageLog(settings.usage_log)
     for r in routers:
         app.include_router(r)
+    app.include_router(usage_routes(Depends(require_auth)))
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
                            allow_headers=["X-API-Key", "Content-Type"])
@@ -49,6 +52,9 @@ def build_app(*, title: str, version: str, description: str, settings: ApiSettin
     @app.middleware("http")
     async def no_store(request: Request, call_next):
         response = await call_next(request)
+        request_id = getattr(request.state, "request_id", None)
+        if request_id:
+            response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

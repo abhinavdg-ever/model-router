@@ -1,41 +1,54 @@
-"""X-API-Key on every route; HTTP Basic (any username, an API key as password) on the Swagger pages."""
+"""Who may call. Every /v1 route takes an API key or an access password in the X-API-Key header. The
+Swagger pages ask for a browser login: any username, a key or an access password as the password."""
 from __future__ import annotations
 
 import hmac
+import logging
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPBasic, HTTPBasicCredentials
 
+from router_api.passwords import find
 from router_api.settings import ApiSettings
 
+log = logging.getLogger("model_router.api")
+
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False,
-                              description="One of the keys in MODEL_ROUTER_API_KEYS")
-docs_login = HTTPBasic(auto_error=False, description="Any username; an API key as the password")
+                              description="An API key or an access password")
+docs_login = HTTPBasic(auto_error=False, description="Any username; an API key or access password as the password")
 
 
 def _settings(request: Request) -> ApiSettings:
     return request.app.state.settings
 
 
-def _valid(key: str | None, settings: ApiSettings) -> bool:
-    if not key:
-        return False
-    return any(hmac.compare_digest(key.encode(), k.encode()) for k in settings.api_keys)
+def caller(secret: str | None, settings: ApiSettings) -> str | None:
+    """'api-key', 'password:<label>', or None when the secret is neither."""
+    if not secret:
+        return None
+    if any(hmac.compare_digest(secret.encode(), k.encode()) for k in settings.api_keys):
+        return "api-key"
+    label = find(secret, settings.passwords)
+    return f"password:{label}" if label else None
 
 
-def require_api_key(key: str | None = Depends(api_key_header),
-                    settings: ApiSettings = Depends(_settings)) -> None:
+def require_auth(request: Request, key: str | None = Depends(api_key_header),
+                 credentials: HTTPBasicCredentials | None = Depends(docs_login)) -> None:
+    settings = _settings(request)
     if settings.allow_no_auth:
         return
-    if not _valid(key, settings):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing or invalid X-API-Key",
+    who = caller(key, settings) or caller(credentials.password if credentials else None, settings)
+    if who is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Send an API key or access password in X-API-Key",
                             headers={"WWW-Authenticate": "APIKey"})
+    request.state.caller = who
+    log.info("%s %s %s", who, request.method, request.url.path)
 
 
-def require_docs_login(credentials: HTTPBasicCredentials | None = Depends(docs_login),
-                       settings: ApiSettings = Depends(_settings)) -> None:
+def require_docs_login(request: Request, credentials: HTTPBasicCredentials | None = Depends(docs_login)) -> None:
+    settings = _settings(request)
     if settings.allow_no_auth:
         return
-    if credentials is None or not _valid(credentials.password, settings):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Log in with an API key as the password",
-                            headers={"WWW-Authenticate": 'Basic realm="model-router docs"'})
+    if caller(credentials.password if credentials else None, settings) is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Log in with your access password (any username)",
+                            headers={"WWW-Authenticate": 'Basic realm="model-router"'})

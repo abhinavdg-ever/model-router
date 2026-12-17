@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 .DS_Store
 ._*
+# usage records (request ids, token counts)
+*.jsonl

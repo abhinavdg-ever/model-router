@@ -31,11 +31,14 @@ class RunRequest(BaseModel):
     restore_phi: bool = Field(default=False, description="Put real values back into text and parsed")
     redact_system: bool = False
     return_found_phi: bool = Field(default=False, description="Include the removed values in found_phi")
+    request_id: str | None = Field(default=None, description=(
+        "Your id for this request (or send X-Request-ID). Usage is kept under it: GET /v1/usage/{request_id}"))
 
 
 RunResponse = create_model(
     "RunResponse",
     **{name: (f.annotation, f) for name, f in LLMResult[Any].model_fields.items()},
+    request_id=(str, Field(description="Look up tokens and cost with GET /v1/usage/{request_id}")),
     found_phi=(dict[str, list[str]] | None,
                Field(default=None, description="Removed values by kind; only when return_found_phi is true")),
 )

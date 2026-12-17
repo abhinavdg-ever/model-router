@@ -23,7 +23,7 @@ def load_env_file(path: str | os.PathLike[str] | None = None) -> Path | None:
     target = Path(os.environ.get("MODEL_ROUTER_ENV_FILE") or path or ".env")
     if not target.is_file():
         return None
-    for line in target.read_text(encoding="utf-8").splitlines():
+    for line in target.read_text(encoding="utf-8-sig").splitlines():
         match = LINE.match(line)
         if match and not line.lstrip().startswith("#"):
             os.environ.setdefault(match.group(1), _value(match.group(2)))

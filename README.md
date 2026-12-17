@@ -39,12 +39,13 @@ For Entra ID instead of an Azure key, also `pip install azure-identity`.
 
 ## 2. Provide the keys
 
-There are two kinds of key:
-
-| Key | What it is | Where it goes |
+| Secret | What it is | Where it goes |
 | --- | --- | --- |
 | Azure key | Lets this code call your Azure AI Foundry resource | `AZURE_AI_API_KEY` in `.env` |
-| API keys | Let callers use the HTTP services. You make these up | `MODEL_ROUTER_API_KEYS`, `INCLUSION_API_KEYS` in `.env` |
+| API keys | Let systems call the HTTP services. You make these up | `MODEL_ROUTER_API_KEYS`, `INCLUSION_API_KEYS` |
+| Access passwords | Let people use the services and Swagger. You hand them out | `MODEL_ROUTER_API_PASSWORDS`, `INCLUSION_API_PASSWORDS` (hashes only) |
+
+Each service needs at least one API key or access password.
 
 ### `.env`
 
@@ -61,6 +62,25 @@ AZURE_AI_API_KEY=<Azure portal: resource > Keys and Endpoint>
 MODEL_ROUTER_API_KEYS=<a generated key>
 INCLUSION_API_KEYS=<another generated key>
 ```
+
+### Access passwords for people
+
+An access password works like an API key (same `X-API-Key` header, same Swagger login) but is meant
+to hand to a person. Each has a label, so logs and usage show who called, and one can be revoked alone.
+
+```bash
+python -m router_api.passwords new alice                            # for the model-router service
+python -m router_api.passwords new alice --service inclusion-api    # for the inclusion-api service
+```
+
+It prints the password (give it to Alice privately; it is not stored anywhere) and an entry such as
+`alice=sha256.p0Q2...` to paste into `.env`:
+
+```bash
+INCLUSION_API_PASSWORDS=alice=sha256.p0Q2...,coding-team=sha256.Hk7d...
+```
+
+Restart the service after changing it. Revoke: delete the entry and restart.
 
 - `.env` is read from the folder you run in by `python -m router_api`, `python -m inclusion_api`,
   `python -m model_router` and `demo.py`. `MODEL_ROUTER_ENV_FILE=/path/to/file` points elsewhere.
@@ -172,16 +192,16 @@ python -m router_api            # reads .env; http://127.0.0.1:8080
 
 ### Swagger
 
-Open http://127.0.0.1:8080/docs. The browser asks for a login: **any username, an API key as the
-password**. Then press **Authorize**, paste the same key into `X-API-Key`, and use **Try it out** on any
-route. File routes show a file picker.
+Open http://127.0.0.1:8080/docs. The browser asks for a login: **any username, your access password
+(or an API key) as the password**. Then press **Authorize**, paste the same value into `X-API-Key`, and
+use **Try it out** on any route. File routes show a file picker.
 
 ### From code or curl
 
-Every `/v1` call sends the key in the `X-API-Key` header.
+Every `/v1` call sends an API key or access password in the `X-API-Key` header.
 
 ```bash
-KEY=<a MODEL_ROUTER_API_KEYS key>
+KEY=<API key or access password>
 
 curl -s http://127.0.0.1:8080/v1/run -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
   -d '{"model": "gpt-4o", "system": "Be brief.", "user": "Which LOINC code is HbA1c?"}'
@@ -220,31 +240,47 @@ with open("note.pdf", "rb") as f:
 | `GET /v1/deployments/{model}`, `POST /v1/deployments/check` | Deployed or not |
 | `GET /v1/connection` | Endpoint reachable? No model call |
 | `POST /v1/cost` | Price a token count |
+| `GET /v1/usage/{request_id}`, `GET /v1/usage` | Tokens and cost per request ID |
 
-A call that reaches the model returns 200 with `ok` and `error.kind`. 401 means a missing or wrong key;
+Every response carries a `request_id`: yours (the `request_id` field or an `X-Request-ID` header) or a
+generated one. A call that reaches the model returns 200 with `ok` and `error.kind`. 401 means a missing or wrong key;
 413, 415 and 422 mean a problem with the request or a file. More: [router_api/README.md](router_api/README.md).
 
 ## 6. Inclusion/exclusion API
 
-A separate service: send the service note and the SOPs, get back which documents to retrieve and which
-not, each with its date range, reason and SOP section.
+A separate service: send the patient's name and DOB, the service note and one or more SOPs; get back
+which documents to retrieve and which not, each with its date range, reason and SOP section.
 
 ```bash
-python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs, password = an INCLUSION_API_KEYS key
+python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs
 ```
 
-```bash
-curl -s http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $INCL_KEY" -H "Content-Type: application/json" -d '{
+`request.json`:
+
+```json
+{
+  "request_id": "REQ-2026-000123",
+  "patient_name": "Maria J. Gonzalez",
+  "dob": "1980-03-14",
   "service_note": "Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026. Measure: CDC.",
-  "sops": [{"title": "CDC SOP v3", "content": "2.1 Include lab results showing HbA1c. 4.1 Exclude billing statements."}],
+  "sops": [{"title": "CDC SOP v3", "content": "2.1 Include lab results showing HbA1c. 4.1 Exclude billing statements."},
+           {"title": "General retrieval SOP", "content": "1.1 Exclude fax cover sheets."}],
   "candidates": [{"id": "DocumentReference/101", "title": "Lab report - HbA1c", "date": "2026-10-02"},
                  {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]
-}'
+}
 ```
 
-Returns `inclusion` and `exclusion` (each with `candidate_ids`), `needs_review` questions, and
-`unassigned_ids` / `conflicting_ids` for anything that needs a person. SOPs can be uploaded as PDF or DOCX
-on `/v1/inclusion-exclusion/files`. Full reference: [inclusion_api/README.md](inclusion_api/README.md).
+```bash
+curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Content-Type: application/json" --data @request.json
+curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: $KEY"      # tokens and cost for that request
+```
+
+- Returns `inclusion` and `exclusion` (each with `candidate_ids`), `needs_review` questions, and
+  `unassigned_ids` / `conflicting_ids` for anything that needs a person.
+- The name and DOB are removed before sending; the model sees `[NAME_1], age 46`.
+- SOPs can be uploaded as PDF or DOCX on `/v1/inclusion-exclusion/files`.
+
+Full reference: [inclusion_api/README.md](inclusion_api/README.md).
 
 ## 7. Command line
 
@@ -271,34 +307,43 @@ sending (`error.kind == "redaction"`).
 
 ## 9. Host it
 
-Both services are one Docker image (`Dockerfile`); `SERVICE` picks which one runs. Run one container
-per service. The image holds no secrets: the endpoint and keys come from the environment.
+Each service has its own Docker image and its own step-by-step guide for Windows (Command Prompt and
+PowerShell), macOS/Linux, Docker on your computer, and a VM with Docker and HTTPS:
 
-### Build and run locally
+| Service | Dockerfile | Guide |
+| --- | --- | --- |
+| model-router (port 8080) | `docker/model-router/Dockerfile` | [docker/model-router/README.md](docker/model-router/README.md) |
+| inclusion-api (port 8081) | `docker/inclusion-api/Dockerfile` | [docker/inclusion-api/README.md](docker/inclusion-api/README.md) |
+
+Build from the repository root:
 
 ```bash
-docker build -t model-router:1.0 .
+docker build -f docker/model-router/Dockerfile -t model-router .
+docker build -f docker/inclusion-api/Dockerfile -t inclusion-api .
 
-docker run -d --name router-api -p 8080:8080 --env-file .env model-router:1.0
-docker run -d --name inclusion-api -p 8081:8081 --env-file .env -e SERVICE=inclusion_api model-router:1.0
-
-curl http://localhost:8080/health && curl http://localhost:8081/health
+docker run -d --name model-router --env-file .env -e MODEL_ROUTER_API_HOST=0.0.0.0 -p 127.0.0.1:8080:8080 --restart unless-stopped model-router
+docker run -d --name inclusion-api --env-file .env -e INCLUSION_API_HOST=0.0.0.0 -p 127.0.0.1:8081:8081 --restart unless-stopped inclusion-api
 ```
 
-Inside the image the services listen on `0.0.0.0`, run as uid 10001, log to stdout, and write nothing
-to disk. spaCy loads at start-up (about 1.5 s), before the port opens. Prices and redaction settings come
-from `router_config.example.json` in the image; to change them, mount your own file and set
-`MODEL_ROUTER_CONFIG`.
+Or both at once: `docker compose up -d --build` (`docker-compose.yml`).
+
+The images hold no secrets (endpoint, keys and passwords come from the environment), run as uid 10001
+and log to stdout. spaCy loads at start-up (about 1.5 s) before the port opens. Prices and redaction
+settings come from `router_config.example.json` in the image; to change them, mount your own file and
+set `MODEL_ROUTER_CONFIG`. Every push to `main` builds both images and smoke-tests them on GitHub
+Actions (`.github/workflows/docker.yml`).
 
 ### Push to Azure Container Registry
 
 ```bash
 az acr login --name <registry>
-docker tag model-router:1.0 <registry>.azurecr.io/model-router:1.0
-docker push <registry>.azurecr.io/model-router:1.0
+docker tag inclusion-api <registry>.azurecr.io/inclusion-api:1.0
+docker push <registry>.azurecr.io/inclusion-api:1.0
 ```
 
-Or build in Azure without local Docker: `az acr build --registry <registry> --image model-router:1.0 .`
+Or build in Azure without local Docker:
+`az acr build --registry <registry> --image inclusion-api:1.0 --file docker/inclusion-api/Dockerfile .`
+(and the same for `model-router`).
 
 ### Azure Container Apps (simplest)
 
@@ -306,32 +351,33 @@ Or build in Azure without local Docker: `az acr build --registry <registry> --im
 az containerapp env create -g <rg> -n model-router-env -l <region>
 
 az containerapp create -g <rg> -n inclusion-api --environment model-router-env \
-  --image <registry>.azurecr.io/model-router:1.0 --registry-server <registry>.azurecr.io \
+  --image <registry>.azurecr.io/inclusion-api:1.0 --registry-server <registry>.azurecr.io \
   --target-port 8081 --ingress external --min-replicas 1 --cpu 1 --memory 2Gi \
-  --secrets azure-key=<azure key> api-keys=<INCLUSION_API_KEYS value> \
-  --env-vars SERVICE=inclusion_api AZURE_AI_ENDPOINT=https://<resource>.services.ai.azure.com/ \
-             AZURE_AI_API_KEY=secretref:azure-key INCLUSION_API_KEYS=secretref:api-keys INCLUSION_API_DOCS=false
+  --secrets azure-key=<azure key> api-keys=<INCLUSION_API_KEYS value> passwords=<INCLUSION_API_PASSWORDS value> \
+  --env-vars AZURE_AI_ENDPOINT=https://<resource>.services.ai.azure.com/ AZURE_AI_API_KEY=secretref:azure-key \
+             INCLUSION_API_KEYS=secretref:api-keys INCLUSION_API_PASSWORDS=secretref:passwords INCLUSION_API_DOCS=false
 ```
 
-Repeat with `-n router-api`, `--target-port 8080`, `SERVICE=router_api`, `MODEL_ROUTER_API_KEYS`. Ingress
+Repeat with `-n model-router`, the `model-router` image, `--target-port 8080` and the `MODEL_ROUTER_API_*`
+variables. Ingress
 gives HTTPS. Use `--ingress internal` when only apps in the same environment call it.
 
 ### AKS
 
-Same image. Per service: a Deployment with `SERVICE`, the endpoint and the keys from a Secret (or Key Vault
+Per service: a Deployment with its image, the endpoint, keys and passwords from a Secret (or Key Vault
 through the CSI driver), and a Service on 8080 or 8081. In outline:
 
 ```yaml
 containers:
   - name: inclusion-api
-    image: <registry>.azurecr.io/model-router:1.0
+    image: <registry>.azurecr.io/inclusion-api:1.0
     ports: [{containerPort: 8081}]
     env:
-      - {name: SERVICE, value: inclusion_api}
       - {name: AZURE_AI_ENDPOINT, value: "https://<resource>.services.ai.azure.com/"}
       - {name: INCLUSION_API_DOCS, value: "false"}
       - {name: AZURE_AI_API_KEY, valueFrom: {secretKeyRef: {name: model-router, key: azure-key}}}
       - {name: INCLUSION_API_KEYS, valueFrom: {secretKeyRef: {name: model-router, key: inclusion-api-keys}}}
+      - {name: INCLUSION_API_PASSWORDS, valueFrom: {secretKeyRef: {name: model-router, key: inclusion-api-passwords}}}
     readinessProbe: {httpGet: {path: /health, port: 8081}}
     livenessProbe: {httpGet: {path: /health, port: 8081}}
     resources: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 2Gi}}
@@ -341,22 +387,21 @@ containers:
 With AKS workload identity, drop `AZURE_AI_API_KEY`, set `MODEL_ROUTER_AUTH=entra_id`, and give the
 identity the Cognitive Services OpenAI User role on the resource.
 
-### Without containers (a VM)
+### A VM
 
-```bash
-pip install -r requirements.txt && python -m spacy download en_core_web_sm
-uvicorn inclusion_api.app:create_app --factory --host 127.0.0.1 --port 8081 --workers 2
-```
-
-Keep it on 127.0.0.1 behind nginx or another HTTPS proxy, and run it under systemd.
+Docker plus Caddy for HTTPS, step by step: section 6 of
+[docker/model-router/README.md](docker/model-router/README.md#6-run-on-a-vm-with-docker).
 
 ### Before going live
 
 - HTTPS only: API keys and patient text travel in each request. Container Apps ingress, Application
   Gateway or an ingress controller provide it.
 - Set `*_DOCS=false` in production, or keep Swagger only on an internal URL.
-- Keys in Key Vault or platform secrets, never in the image or in git. Use different keys per service and
-  per calling system, and rotate by listing old and new together.
+- Keys and password hashes in Key Vault or platform secrets, never in the image or in git. Use different
+  keys per service and per calling system, one access password per person, and rotate by listing old
+  and new together.
+- Usage per request ID is kept in memory per replica; set `*_USAGE_LOG` to a file on a volume (or ship
+  stdout logs) when you need it for billing or audit.
 - Size: about 1 GB memory per worker (spaCy). Each request spends most of its time waiting on Azure, so
   2 workers or 2 replicas handle a steady load; scale on replicas.
 - The Azure deployment's tokens-per-minute quota is usually the real limit: watch for `rate_limited`.
@@ -369,8 +414,9 @@ Keep it on 127.0.0.1 behind nginx or another HTTPS proxy, and run it under syste
 | `config`: azure_endpoint is not set | Set `AZURE_AI_ENDPOINT` in `.env`, and run from the folder that holds it |
 | `auth_error` | Wrong Azure key, or the Entra identity lacks the role |
 | `not_deployed` | The deployment name differs from the portal; `python -m model_router check <name>` |
-| Service won't start: set ..._KEYS | Add a key of 24+ characters to `.env` (or the container's env) |
-| 401 from the API | Send `X-API-Key`; in Swagger, log in with the key as password and press Authorize |
+| Service won't start: set ..._KEYS or ..._PASSWORDS | Add a key or a password entry to `.env` (or the container's env) |
+| `..._PASSWORDS entry 1 (alice): not a password hash` | Paste the `label=sha256...` line the generator printed, not the password |
+| 401 from the API | Send `X-API-Key` (key or access password); in Swagger, log in with it and press Authorize |
 | 422 "no text found" on a PDF | It is a scan; run OCR first |
 | First call slow | spaCy loads once per process; redaction then takes milliseconds |
 

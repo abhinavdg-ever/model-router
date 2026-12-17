@@ -7,21 +7,27 @@ apply unchanged.
 ```bash
 pip install -r router_api/requirements.txt
 python -m spacy download en_core_web_sm
-export MODEL_ROUTER_API_KEYS="<key-1>,<key-2>"     # 24+ characters each; several allow rotation
+# in .env: MODEL_ROUTER_API_KEYS and/or MODEL_ROUTER_API_PASSWORDS
 python -m router_api                               # 127.0.0.1:8080
 ```
+
+Running it on Windows, macOS/Linux, Docker or a VM: [docker/model-router/README.md](../docker/model-router/README.md).
 
 Azure settings come from `model_router/router_config.json` (or `MODEL_ROUTER_CONFIG` and the `AZURE_*`
 variables), exactly as for the package.
 
 ## Security
 
-- Every `/v1` route needs an `X-API-Key` header holding one of `MODEL_ROUTER_API_KEYS`. Keys are compared
-  in constant time.
-- `/docs` (Swagger) and `/openapi.json` ask for a browser login: any username, an API key as the password.
-  In Swagger, press **Authorize** and paste the key once to try the routes.
-- The service will not start without keys. `MODEL_ROUTER_API_NO_AUTH=true` turns auth off for local
-  development only.
+- Every `/v1` route needs an `X-API-Key` header holding an **API key** (`MODEL_ROUTER_API_KEYS`, for
+  systems) or an **access password** (`MODEL_ROUTER_API_PASSWORDS`, for people). Keys are compared in
+  constant time.
+- Access passwords are made with `python -m router_api.passwords new <label>`: it prints the password to
+  hand over and a `label=sha256...` entry for `.env`. Only the salted hash is stored. The label shows in
+  the logs (`password:alice POST /v1/run`) and in usage records; delete the entry to revoke one person.
+- `/docs` (Swagger) and `/openapi.json` ask for a browser login: any username, an API key or access
+  password as the password. In Swagger, press **Authorize** and paste it once to try the routes.
+- The service will not start without a key or password. `MODEL_ROUTER_API_NO_AUTH=true` turns auth off
+  for local development only.
 - `MODEL_ROUTER_API_DOCS=false` removes the Swagger pages entirely (production).
 - Responses carry `Cache-Control: no-store`. Validation errors never echo the submitted values. Unexpected
   errors return `internal error` and log only the exception type.
@@ -36,6 +42,8 @@ variables), exactly as for the package.
 | --- | --- |
 | `POST /v1/run` | JSON body. Same arguments as `router_run`, plus `response_schema` (JSON Schema) |
 | `POST /v1/run/files` | Multipart form: `attachments` (patient files, redacted) and `documents` (SOPs, not redacted) |
+| `GET /v1/usage/{request_id}` | Tokens and cost recorded under a request ID |
+| `GET /v1/usage` | The latest request IDs with totals |
 | `POST /v1/redact` | Local redaction of text. Nothing is sent |
 | `POST /v1/redact/file` | Local redaction of an uploaded file. Nothing is sent |
 | `GET /v1/deployments/{model}` | Is this deployment there? One 1-token probe |
@@ -86,7 +94,9 @@ caller is allowed to see the patient data.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `MODEL_ROUTER_API_KEYS` | none, required | Comma-separated, 24+ characters each |
+| `MODEL_ROUTER_API_KEYS` | none | API keys for systems. Comma-separated, 24+ characters each |
+| `MODEL_ROUTER_API_PASSWORDS` | none | Access passwords for people, as `label=hash` entries. Keys or passwords required |
+| `MODEL_ROUTER_API_USAGE_LOG` | none | File to append usage records (JSON lines) to |
 | `MODEL_ROUTER_API_NO_AUTH` | `false` | Local development only |
 | `MODEL_ROUTER_API_DOCS` | `true` | Swagger at `/docs` behind a login |
 | `MODEL_ROUTER_API_HOST` / `_PORT` | `127.0.0.1` / `8080` | |

@@ -94,8 +94,8 @@ def test_docs_need_login_with_an_api_key(client):
     spec = client.get("/openapi.json", auth=("anyone", KEY)).json()
     assert spec["components"]["securitySchemes"]["APIKeyHeader"] == {
         "type": "apiKey", "in": "header", "name": "X-API-Key",
-        "description": "One of the keys in MODEL_ROUTER_API_KEYS"}
-    assert spec["paths"]["/v1/run"]["post"]["security"] == [{"APIKeyHeader": []}]
+        "description": "An API key or an access password"}
+    assert {"APIKeyHeader": []} in spec["paths"]["/v1/run"]["post"]["security"]
 
 
 def test_health_is_public_and_says_nothing_else(client):
@@ -103,7 +103,7 @@ def test_health_is_public_and_says_nothing_else(client):
 
 
 def test_refuses_to_start_without_keys():
-    with pytest.raises(RuntimeError, match="MODEL_ROUTER_API_KEYS"):
+    with pytest.raises(RuntimeError, match="MODEL_ROUTER_API_KEYS or MODEL_ROUTER_API_PASSWORDS"):
         create_app(settings=ApiSettings())
     with pytest.raises(RuntimeError, match="24 characters"):
         create_app(settings=ApiSettings(api_keys=("short",)))
@@ -303,3 +303,13 @@ def test_schema_model_nested_refs_dates_and_awkward_names():
 def test_schema_model_refusals(schema):
     with pytest.raises(SchemaError):
         model_from_schema(schema)
+
+
+def test_run_usage_by_request_id(client):
+    r = client.post("/v1/run", headers=H, json={"model": "gpt-4o", "system": "s", "user": "q", "request_id": "job-7"})
+    assert r.json()["request_id"] == "job-7" and r.headers["x-request-id"] == "job-7"
+    u = client.get("/v1/usage/job-7", headers=H).json()
+    assert u["calls"] == 1 and u["total_tokens"] == 38 and u["records"][0]["route"] == "/v1/run"
+    r = client.post("/v1/run/files", headers=H, data={"model": "gpt-4o", "system": "s", "user": "q"},
+                    files=[("attachments", ("n.txt", b"x note", "text/plain"))])
+    assert client.get(f"/v1/usage/{r.json()['request_id']}", headers=H).json()["records"][0]["route"] == "/v1/run/files"

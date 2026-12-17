@@ -9,30 +9,36 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Requ
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
-from model_router import KnownPHI, ModelRouter
+from model_router import ModelRouter
 from model_router.common.envfile import load_env_file
 from router_api.files import read_limited, extract_text, to_docs
-from router_api.security import require_api_key
+from router_api.security import require_auth
 from router_api.service import build_app, router_of
 from router_api.settings import ApiSettings
-from inclusion_api.decide import decide
+from router_api.usage import record, request_id_for
+from inclusion_api.decide import PatientError, decide
 from inclusion_api.schemas import Candidate, InclusionRequest, InclusionResponse
 
 VERSION = "1.0.0"
 PREFIX = "INCLUSION_API_"
 CANDIDATES = TypeAdapter(list[Candidate])
 
-v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)], tags=["inclusion"])
+v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)], tags=["inclusion"])
 
 
 def _default_model() -> str:
     return os.environ.get("INCLUSION_API_MODEL", "gpt-4o")
 
 
-def _phi(details: dict[str, Any] | None, router: ModelRouter) -> KnownPHI | None:
-    if not details:
-        return None
-    return KnownPHI.from_request(details, router.config.redaction.request_field_map)
+def _run(router: ModelRouter, request: Request, body: InclusionRequest, route: str) -> InclusionResponse:
+    request_id = request_id_for(request, body.request_id)
+    try:
+        out, res = decide(router, body, _default_model(), request_id)
+    except PatientError as e:
+        raise HTTPException(422, str(e)) from None
+    record(request, route=route, model=out.model, ok=res.ok, usage=res.usage, cost=res.cost, error=res.error,
+           latency_ms=res.latency_ms)
+    return out
 
 
 def _json(raw: str | None, name: str) -> Any:
@@ -46,21 +52,25 @@ def _json(raw: str | None, name: str) -> Any:
 
 @v1.post("/inclusion-exclusion", response_model=InclusionResponse,
          summary="Service note + SOPs in; documents to include and exclude out")
-def inclusion_exclusion(body: InclusionRequest, router: ModelRouter = Depends(router_of)) -> InclusionResponse:
-    return decide(router, body, _default_model(), _phi(body.phi, router))
+def inclusion_exclusion(body: InclusionRequest, request: Request,
+                        router: ModelRouter = Depends(router_of)) -> InclusionResponse:
+    return _run(router, request, body, "/v1/inclusion-exclusion")
 
 
 @v1.post("/inclusion-exclusion/files", response_model=InclusionResponse,
          summary="Same, with the SOPs (and optionally the service note) as uploaded files")
 async def inclusion_exclusion_files(
         request: Request,
-        sops: list[UploadFile] = File(..., description="SOP files: text, PDF or DOCX. Not redacted"),
+        patient_name: str = Form(..., description="Patient name. Redacted wherever it appears"),
+        dob: str = Form(..., description="YYYY-MM-DD or MM/DD/YYYY. Never sent; the model gets the age"),
+        sops: list[UploadFile] = File(..., description="One or more SOP files: text, PDF or DOCX. Not redacted"),
         service_note: str | None = Form(None, description="The service note as text"),
         service_note_file: UploadFile | None = File(None, description="Or the service note as a file. Redacted"),
         candidates: str | None = Form(None, description='Documents on hand as JSON: [{"id": "...", "title": "..."}]'),
-        phi: str | None = Form(None, description="Known patient details as JSON"),
+        phi: str | None = Form(None, description='Other identifiers as JSON, e.g. {"mrn": "48213"}'),
         model: str | None = Form(None),
         restore_phi: bool = Form(False),
+        request_id: str | None = Form(None, description="Your id for this request; usage is kept under it"),
         router: ModelRouter = Depends(router_of)) -> InclusionResponse:
     settings: ApiSettings = request.app.state.settings
     max_bytes = int(settings.max_file_mb * 1024 * 1024)
@@ -81,10 +91,11 @@ async def inclusion_exclusion_files(
         raise HTTPException(422, "phi must be a JSON object")
     try:
         body = InclusionRequest(service_note=note, sops=await to_docs(uploads, max_bytes), candidates=listed,
-                                phi=details, model=model or None, restore_phi=restore_phi)
+                                phi=details, model=model or None, restore_phi=restore_phi,
+                                patient_name=patient_name, dob=dob, request_id=request_id)
     except ValidationError:
-        raise HTTPException(422, "at least one SOP file and at most 500 candidates") from None
-    return await run_in_threadpool(decide, router, body, _default_model(), _phi(details, router))
+        raise HTTPException(422, "need patient_name, dob, at least one SOP file, and at most 500 candidates") from None
+    return await run_in_threadpool(_run, router, request, body, "/v1/inclusion-exclusion/files")
 
 
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None) -> FastAPI:

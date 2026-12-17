@@ -20,18 +20,29 @@ class Candidate(BaseModel):
 
 class InclusionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
+        "request_id": "REQ-2026-000123",
+        "patient_name": "Maria Gonzalez",
+        "dob": "1980-03-14",
         "service_note": "Retrieve records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026, HEDIS CDC measure.",
         "sops": [{"title": "Retrieval SOP v3", "content": "Include lab results with HbA1c within the "
                   "measurement year. Exclude billing statements and records outside the DOS range."}],
         "candidates": [{"id": "DocumentReference/101", "title": "Lab report", "date": "2026-10-02"},
                        {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]}]})
 
+    request_id: str | None = Field(default=None, description=(
+        "Your id for this request (or send X-Request-ID); generated when omitted. Tokens and cost are kept "
+        "under it: GET /v1/usage/{request_id}"))
+    patient_name: str = Field(min_length=1, description=(
+        "As 'First Last', 'First M. Last' or 'Last, First'. Redacted wherever it appears; never sent"))
+    dob: str = Field(min_length=1, description=(
+        "YYYY-MM-DD or MM/DD/YYYY. Never sent: the model gets the age instead (90 or older above 89)"))
     service_note: str = Field(description="What is being asked for. Redacted before the model sees it")
-    sops: list[Doc] = Field(min_length=1, description="The rules to apply. Not redacted (keep PHI out), cached")
+    sops: list[Doc] = Field(min_length=1, description="One or more SOPs to apply. Not redacted (keep PHI out), cached")
     candidates: list[Candidate] = Field(default=[], max_length=500, description=(
         "Documents on hand. Given: each is placed in inclusion, exclusion or unassigned. "
         "Omitted: the answer lists document types only"))
-    phi: dict[str, Any] | None = Field(default=None, description="Known patient details (firstname, dob, ...)")
+    phi: dict[str, Any] | None = Field(default=None, description=(
+        "Other known identifiers to redact: mrn, phone, email, other_names (e.g. a guardian)"))
     model: str | None = Field(default=None, description="Deployment; default INCLUSION_API_MODEL or gpt-4o")
     restore_phi: bool = Field(default=False, description="Put real values back into the reasons")
 
@@ -63,6 +74,7 @@ class RuleOut(BaseModel):
 
 
 class InclusionResponse(BaseModel):
+    request_id: str = Field(description="Look up tokens and cost with GET /v1/usage/{request_id}")
     ok: bool
     inclusion: list[RuleOut] = []
     exclusion: list[RuleOut] = []

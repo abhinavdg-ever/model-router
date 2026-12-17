@@ -1,0 +1,22 @@
+# Both services on one machine: docker compose up -d --build
+# Keys and the Azure endpoint come from .env next to this file (copy .env.example).
+services:
+  model-router:
+    build: {context: ., dockerfile: docker/model-router/Dockerfile}
+    image: model-router:latest
+    env_file: .env
+    environment:
+      MODEL_ROUTER_API_HOST: 0.0.0.0
+      MODEL_ROUTER_API_PORT: "8080"
+    ports: ["127.0.0.1:8080:8080"]
+    restart: unless-stopped
+
+  inclusion-api:
+    build: {context: ., dockerfile: docker/inclusion-api/Dockerfile}
+    image: inclusion-api:latest
+    env_file: .env
+    environment:
+      INCLUSION_API_HOST: 0.0.0.0
+      INCLUSION_API_PORT: "8081"
+    ports: ["127.0.0.1:8081:8081"]
+    restart: unless-stopped

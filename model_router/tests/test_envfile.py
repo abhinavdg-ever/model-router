@@ -25,3 +25,13 @@ def test_reads_values_and_keeps_existing(tmp_path, monkeypatch):
 def test_missing_file_is_fine(tmp_path, monkeypatch):
     monkeypatch.setenv("MODEL_ROUTER_ENV_FILE", str(tmp_path / "nope.env"))
     assert load_env_file() is None
+
+
+def test_windows_notepad_file(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_bytes("\ufeffMR_BOM=one\r\nMR_CRLF=two\r\n".encode("utf-8"))
+    monkeypatch.setenv("MODEL_ROUTER_ENV_FILE", str(env))
+    monkeypatch.delenv("MR_BOM", raising=False)
+    monkeypatch.delenv("MR_CRLF", raising=False)
+    load_env_file()
+    assert os.environ["MR_BOM"] == "one" and os.environ["MR_CRLF"] == "two"

@@ -19,10 +19,11 @@ from model_router.common.pricing import compute_cost
 from model_router.redaction import RedactionError
 from router_api.files import to_docs
 from router_api.schema_model import SchemaError, model_from_schema
-from router_api.security import require_api_key
+from router_api.security import require_auth
 from router_api.service import build_app, router_of
 from router_api.schemas import CostRequest, DeploymentsRequest, RedactRequest, RunRequest, RunResponse
 from router_api.settings import ApiSettings
+from router_api.usage import record, request_id_for
 
 VERSION = "1.0.0"
 PHI_FIELD_MAP = {"other_names": "other_names", "othernames": "other_names", "other": "other"}
@@ -54,15 +55,19 @@ def _json_field(raw: str | None, name: str) -> Any:
         raise HTTPException(422, f"{name} must be JSON") from None
 
 
-def _call(router: ModelRouter, *, model: str, system: str, user: str, documents: list[Doc], attachments: list[Doc],
+def _call(router: ModelRouter, *, request: Request, request_id: str | None, route: str, model: str, system: str, user: str, documents: list[Doc], attachments: list[Doc],
           phi: dict[str, Any] | None, history: list[Message], response_schema: dict[str, Any] | None,
           temperature: Any, max_tokens: int | None, timeout_s: float | None, restore_phi: bool,
           redact_system: bool, return_found_phi: bool) -> dict[str, Any]:
+    rid = request_id_for(request, request_id)
     res = router.run(model, system, user, documents=documents, attachments=attachments,
                      response_model=_response_model(response_schema), phi=_phi(phi, router), history=history,
                      temperature=temperature, max_tokens=max_tokens, timeout_s=timeout_s, restore_phi=restore_phi,
                      redact_system=redact_system)
+    record(request, route=route, model=res.model or model, ok=res.ok, usage=res.usage, cost=res.cost,
+           error=res.error, latency_ms=res.latency_ms)
     out = res.to_dict()
+    out["request_id"] = rid
     if res.parsed is not None:
         out["parsed"] = res.parsed.model_dump(mode="json", by_alias=True)
     if return_found_phi:
@@ -77,12 +82,12 @@ def _detect(router: ModelRouter, text: str, phi: dict[str, Any] | None) -> Detec
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
 
 
-v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
+v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)])
 
 
 @v1.post("/run", response_model=RunResponse, tags=["run"], summary="Redact, call the model, validate")
-def run(body: RunRequest, router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
-    return _call(router, model=body.model, system=body.system, user=body.user, documents=body.documents,
+def run(body: RunRequest, request: Request, router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
+    return _call(router, request=request, request_id=body.request_id, route="/v1/run", model=body.model, system=body.system, user=body.user, documents=body.documents,
                  attachments=body.attachments, phi=body.phi, history=body.history,
                  response_schema=body.response_schema,
                  temperature=body.temperature if "temperature" in body.model_fields_set else UNSET,
@@ -107,6 +112,7 @@ async def run_files(
         restore_phi: bool = Form(False),
         redact_system: bool = Form(False),
         return_found_phi: bool = Form(False),
+        request_id: str | None = Form(None, description="Your id for this request; usage is kept under it"),
         router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
     settings: ApiSettings = request.app.state.settings
     uploads = [f for f in attachments + documents if f.filename]
@@ -123,7 +129,8 @@ async def run_files(
     if phi_details is not None and not isinstance(phi_details, dict):
         raise HTTPException(422, "phi must be a JSON object")
     return await run_in_threadpool(
-        _call, router, model=model, system=system, user=user,
+        _call, router, request=request, request_id=request_id, route="/v1/run/files", model=model, system=system,
+        user=user,
         documents=await to_docs([f for f in documents if f.filename], max_bytes),
         attachments=await to_docs([f for f in attachments if f.filename], max_bytes),
         phi=phi_details, history=turns, response_schema=schema,
