@@ -6,36 +6,27 @@ Calls that reach the model always return 200 with ok and error.kind in the body,
 from __future__ import annotations
 
 import json
-import logging
-from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from model_router import UNSET, ConnectionStatus, Cost, Detection, DeploymentStatus, Doc, KnownPHI, Message, \
     ModelRouter, Usage
+from model_router.common.envfile import load_env_file
 from model_router.common.pricing import compute_cost
 from model_router.redaction import RedactionError
 from router_api.files import to_docs
 from router_api.schema_model import SchemaError, model_from_schema
+from router_api.security import require_api_key
+from router_api.service import build_app, router_of
 from router_api.schemas import CostRequest, DeploymentsRequest, RedactRequest, RunRequest, RunResponse
-from router_api.security import require_api_key, require_docs_login
 from router_api.settings import ApiSettings
 
-log = logging.getLogger("model_router.api")
 VERSION = "1.0.0"
 PHI_FIELD_MAP = {"other_names": "other_names", "othernames": "other_names", "other": "other"}
 HISTORY = TypeAdapter(list[Message])
-
-
-def _router(request: Request) -> ModelRouter:
-    return request.app.state.router
 
 
 def _phi(details: dict[str, Any] | None, router: ModelRouter) -> KnownPHI | None:
@@ -90,7 +81,7 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
 
 
 @v1.post("/run", response_model=RunResponse, tags=["run"], summary="Redact, call the model, validate")
-def run(body: RunRequest, router: ModelRouter = Depends(_router)) -> dict[str, Any]:
+def run(body: RunRequest, router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
     return _call(router, model=body.model, system=body.system, user=body.user, documents=body.documents,
                  attachments=body.attachments, phi=body.phi, history=body.history,
                  response_schema=body.response_schema,
@@ -116,7 +107,7 @@ async def run_files(
         restore_phi: bool = Form(False),
         redact_system: bool = Form(False),
         return_found_phi: bool = Form(False),
-        router: ModelRouter = Depends(_router)) -> dict[str, Any]:
+        router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
     settings: ApiSettings = request.app.state.settings
     uploads = [f for f in attachments + documents if f.filename]
     if len(uploads) > settings.max_files:
@@ -141,7 +132,7 @@ async def run_files(
 
 
 @v1.post("/redact", response_model=Detection, tags=["redaction"], summary="Redact text locally; nothing is sent")
-def redact(body: RedactRequest, router: ModelRouter = Depends(_router)) -> Detection:
+def redact(body: RedactRequest, router: ModelRouter = Depends(router_of)) -> Detection:
     return _detect(router, body.text, body.phi)
 
 
@@ -149,7 +140,7 @@ def redact(body: RedactRequest, router: ModelRouter = Depends(_router)) -> Detec
          summary="Redact an uploaded file locally; nothing is sent")
 async def redact_file(request: Request, file: UploadFile = File(...),
                       phi: str | None = Form(None, description="Request details as JSON"),
-                      router: ModelRouter = Depends(_router)) -> Detection:
+                      router: ModelRouter = Depends(router_of)) -> Detection:
     settings: ApiSettings = request.app.state.settings
     docs = await to_docs([file], int(settings.max_file_mb * 1024 * 1024))
     details = _json_field(phi, "phi")
@@ -158,24 +149,24 @@ async def redact_file(request: Request, file: UploadFile = File(...),
 
 @v1.get("/deployments/{model}", response_model=DeploymentStatus, tags=["deployments"],
         summary="Is this deployment there? One 1-token probe")
-def deployment(model: str, router: ModelRouter = Depends(_router)) -> DeploymentStatus:
+def deployment(model: str, router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
     return router.check_deployment(model)
 
 
 @v1.post("/deployments/check", response_model=list[DeploymentStatus], tags=["deployments"],
          summary="Check several deployments at once")
-def deployments(body: DeploymentsRequest, router: ModelRouter = Depends(_router)) -> list[DeploymentStatus]:
+def deployments(body: DeploymentsRequest, router: ModelRouter = Depends(router_of)) -> list[DeploymentStatus]:
     return router.check_deployments(body.models)
 
 
 @v1.get("/connection", response_model=ConnectionStatus, tags=["deployments"],
         summary="Can the Azure endpoint be reached? No model call")
-def connection(router: ModelRouter = Depends(_router)) -> ConnectionStatus:
+def connection(router: ModelRouter = Depends(router_of)) -> ConnectionStatus:
     return router.check_connection()
 
 
 @v1.post("/cost", response_model=Cost, tags=["pricing"], summary="Price a token count")
-def cost(body: CostRequest, router: ModelRouter = Depends(_router)) -> Cost:
+def cost(body: CostRequest, router: ModelRouter = Depends(router_of)) -> Cost:
     usage = Usage(input_tokens=body.input_tokens, cached_tokens=body.cached_tokens,
                   cache_write_tokens=body.cache_write_tokens, output_tokens=body.output_tokens,
                   total_tokens=body.input_tokens + body.output_tokens)
@@ -183,60 +174,8 @@ def cost(body: CostRequest, router: ModelRouter = Depends(_router)) -> Cost:
 
 
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None) -> FastAPI:
-    settings = settings or ApiSettings.from_env()
-    settings.check()
-
-    @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        if app.state.router is None:
-            app.state.router = await run_in_threadpool(ModelRouter)
-        yield
-        app.state.router.close()
-
-    app = FastAPI(title="model-router", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None,
-                  openapi_url=None,
-                  description="PHI is removed locally before any model call. Authorize with an X-API-Key.")
-    app.state.settings = settings
-    app.state.router = router
-    app.include_router(v1)
-    if settings.cors_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
-                           allow_headers=["X-API-Key", "Content-Type"])
-
-    @app.middleware("http")
-    async def no_store(request: Request, call_next):
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
-
-    @app.get("/health", include_in_schema=False)
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
-
-    if settings.docs_enabled:
-        @app.get("/openapi.json", include_in_schema=False, dependencies=[Depends(require_docs_login)])
-        def openapi() -> dict[str, Any]:
-            return app.openapi()
-
-        @app.get("/docs", include_in_schema=False, dependencies=[Depends(require_docs_login)])
-        def docs():
-            return get_swagger_ui_html(openapi_url="/openapi.json", title="model-router",
-                                       swagger_ui_parameters={"persistAuthorization": True})
-
-        @app.get("/", include_in_schema=False)
-        def root() -> RedirectResponse:
-            return RedirectResponse("/docs")
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", ""), "type": e.get("type", "")}
-                  for e in exc.errors()]   # the submitted values are left out: they may hold PHI
-        return JSONResponse({"detail": errors}, status_code=422)
-
-    @app.exception_handler(Exception)
-    async def unexpected(request: Request, exc: Exception) -> JSONResponse:
-        log.error("unhandled %s on %s", type(exc).__name__, request.url.path)
-        return JSONResponse({"detail": "internal error"}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    return app
+    if settings is None:
+        load_env_file()
+        settings = ApiSettings.from_env()
+    return build_app(title="model-router", version=VERSION, settings=settings, routers=[v1], router=router,
+                     description="PHI is removed locally before any model call. Authorize with an X-API-Key.")

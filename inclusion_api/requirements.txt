@@ -1,0 +1,2 @@
+# inclusion_api uses model_router and the shared API shell in router_api
+-r ../router_api/requirements.txt

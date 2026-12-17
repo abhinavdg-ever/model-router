@@ -1,41 +1,382 @@
 # model-router
 
 Call GPT or Claude deployments on one Azure AI Foundry resource with PHI removed on your machine first.
-`router_run()` redacts names, DOB, phone, MRN, email and SSN locally (rules, name lists, Phileas and
-spaCy `en_core_web_sm`; no LLM), sends only placeholders, and returns a validated Pydantic object with
-token counts and cost. It never raises during a call.
+Names, DOB, phone, MRN, email and SSN are replaced with placeholders such as `[NAME_1]` locally (rules,
+name lists, Phileas and spaCy; no LLM), only the placeholders are sent, and you get back the answer,
+token counts and cost.
+
+| Part | What it is | Run it |
+| --- | --- | --- |
+| `model_router/` | The Python package | `from model_router import router_run` |
+| `router_api/` | HTTP API over the package, with file uploads | `python -m router_api` (port 8080) |
+| `inclusion_api/` | Service note + SOPs in, documents to include and exclude out | `python -m inclusion_api` (port 8081) |
+
+- [1. Install](#1-install)
+- [2. Provide the keys](#2-provide-the-keys)
+- [3. Check the setup](#3-check-the-setup)
+- [4. Use it from Python](#4-use-it-from-python)
+- [5. Use the HTTP API](#5-use-the-http-api)
+- [6. Inclusion/exclusion API](#6-inclusionexclusion-api)
+- [7. Command line](#7-command-line)
+- [8. What is redacted, and what is not](#8-what-is-redacted-and-what-is-not)
+- [9. Host it](#9-host-it)
+- [10. Troubleshooting](#10-troubleshooting)
+
+## 1. Install
+
+Python 3.11 or newer.
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/abhinavdg-ever/model-router.git
+cd model-router
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt            # package + both APIs
 python -m spacy download en_core_web_sm
-cp model_router/router_config.example.json model_router/router_config.json   # endpoint + key; never commit it
-python demo.py            # offline redaction examples
-python demo.py --live     # real calls: plain text, structured output, attachments, restore_phi
+```
+
+Only need the package? `pip install -r model_router/requirements.txt` is enough.
+For Entra ID instead of an Azure key, also `pip install azure-identity`.
+
+## 2. Provide the keys
+
+There are two kinds of key:
+
+| Key | What it is | Where it goes |
+| --- | --- | --- |
+| Azure key | Lets this code call your Azure AI Foundry resource | `AZURE_AI_API_KEY` in `.env` |
+| API keys | Let callers use the HTTP services. You make these up | `MODEL_ROUTER_API_KEYS`, `INCLUSION_API_KEYS` in `.env` |
+
+### `.env`
+
+```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(32))"   # run once per API key you need
+```
+
+Edit `.env`:
+
+```bash
+AZURE_AI_ENDPOINT=https://<resource>.services.ai.azure.com/
+AZURE_AI_API_KEY=<Azure portal: resource > Keys and Endpoint>
+MODEL_ROUTER_API_KEYS=<a generated key>
+INCLUSION_API_KEYS=<another generated key>
+```
+
+- `.env` is read from the folder you run in by `python -m router_api`, `python -m inclusion_api`,
+  `python -m model_router` and `demo.py`. `MODEL_ROUTER_ENV_FILE=/path/to/file` points elsewhere.
+- Variables already set in the environment win, so on a server set them as real environment variables
+  or secrets instead of a file (section 9).
+- Several keys per service, comma-separated, let you rotate: add the new key, move callers, drop the old.
+- `.env` is gitignored. Never commit it.
+- When you `import model_router` in your own app, `.env` is not read for you: set the variables, or call
+  `from model_router.common.envfile import load_env_file; load_env_file()` at start-up.
+
+### Model settings: `router_config.json` (optional)
+
+Prices, timeouts, retries, deployment aliases and redaction options. The defaults work; copy the example
+when you want to change them:
+
+```bash
+cp model_router/router_config.example.json model_router/router_config.json
+```
+
+Environment variables override the file. Field list: [model_router/README.md](model_router/README.md).
+
+### Entra ID instead of the Azure key
+
+```bash
+MODEL_ROUTER_AUTH=entra_id
+AZURE_TENANT_ID=...         # all three for a service principal;
+AZURE_CLIENT_ID=...         # only AZURE_CLIENT_ID for a user-assigned managed identity;
+AZURE_CLIENT_SECRET=...     # none of them for az login or a system-assigned identity
+```
+
+Give the identity the **Cognitive Services OpenAI User** role on the resource.
+
+## 3. Check the setup
+
+```bash
+python -m model_router check gpt-4o claude-haiku-4-5
+```
+
+Prints the config without secrets, the credential in use, whether the endpoint answers, and for each
+model `"deployed": true` or `false`. Each model check costs a few tokens.
+
+```bash
+python demo.py            # offline: redaction examples, nothing is sent
+python demo.py --live     # real calls to gpt-4o and claude-haiku-4-5
+```
+
+## 4. Use it from Python
+
+```python
+from model_router import router_run
+
+res = router_run("gpt-4o", system="You are a clinical coding assistant.", user="Which LOINC code is HbA1c?")
+print(res.ok, res.text, res.usage.total_tokens, res.cost.usd)
+```
+
+`router_run` never raises during a call. Check `res.ok`; on failure `res.error.kind` says why
+(`not_deployed`, `auth_error`, `rate_limited`, `unreachable`, `redaction`, `format`, ...).
+
+### With patient data
+
+```python
+from model_router import router_run, KnownPHI, Doc
+
+res = router_run(
+    "claude-haiku-4-5",
+    system="Summarise the record in one line. Refer to people by their placeholders.",
+    user="Get all Medical records for Abhinav - Ph: 8105674887",
+    phi=KnownPHI.from_request({"firstname": "Abhinav", "phone": "8105674887"}),   # what you already know
+    attachments=[Doc(title="note.txt", content=open("note.txt").read())],        # always redacted
+    documents=[Doc(title="SOP", content=sop_text)],                              # not redacted, cached
+    restore_phi=True,                                                            # real names back, locally
+)
+res.redaction.sent      # exactly what Azure saw
+res.found_phi()         # what was removed, on this machine only
+```
+
+`phi` is optional; it makes redaction exact for the identities you already know.
+
+### Structured answers
+
+```python
+from pydantic import BaseModel
+
+class LabResult(BaseModel):
+    test: str
+    value: float
+    unit: str
+
+res = router_run("gpt-4o", system="Extract the lab result.", user="HbA1c 7.9 % on 2026-10-02",
+                 response_model=LabResult)
+res.parsed.value        # 7.9, validated; one automatic repair if the model gets the shape wrong
+```
+
+### Is a model deployed?
+
+```python
+from model_router import router_check_deployment
+router_check_deployment("gpt-4o").deployed      # True / False / None (couldn't tell: auth or network)
+```
+
+Async code: `await arouter_run(...)`, same arguments. Redaction only, nothing sent:
+`router_detect(text, phi)`.
+
+## 5. Use the HTTP API
+
+```bash
+python -m router_api            # reads .env; http://127.0.0.1:8080
+```
+
+### Swagger
+
+Open http://127.0.0.1:8080/docs. The browser asks for a login: **any username, an API key as the
+password**. Then press **Authorize**, paste the same key into `X-API-Key`, and use **Try it out** on any
+route. File routes show a file picker.
+
+### From code or curl
+
+Every `/v1` call sends the key in the `X-API-Key` header.
+
+```bash
+KEY=<a MODEL_ROUTER_API_KEYS key>
+
+curl -s http://127.0.0.1:8080/v1/run -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"model": "gpt-4o", "system": "Be brief.", "user": "Which LOINC code is HbA1c?"}'
+
+# files: attachments are redacted, documents are not
+curl -s http://127.0.0.1:8080/v1/run/files -H "X-API-Key: $KEY" \
+  -F model=gpt-4o \
+  --form-string "system=Answer in one line." \
+  --form-string "user=What was the HbA1c?" \
+  -F attachments=@note.pdf \
+  -F documents=@sop.docx
+
+curl -s http://127.0.0.1:8080/v1/deployments/gpt-4o -H "X-API-Key: $KEY"
+
+curl -s http://127.0.0.1:8080/v1/redact -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"text": "Get all Medical records for Abhinav - Ph: 8105674887"}'
 ```
 
 ```python
-from model_router import router_run, KnownPHI
+import httpx
 
-res = router_run("gpt-4o", system="Be brief.", user="Get all Medical records for Abhinav - Ph: 8105674887",
-                 phi=KnownPHI.from_request(request_details))
-res.ok, res.text, res.redaction.sent, res.found_phi(), res.usage, res.cost.usd
+api = httpx.Client(base_url="http://127.0.0.1:8080", headers={"X-API-Key": KEY}, timeout=120)
+r = api.post("/v1/run", json={"model": "gpt-4o", "system": "Be brief.", "user": "Which LOINC code is HbA1c?"})
+print(r.json()["text"])
+
+with open("note.pdf", "rb") as f:
+    r = api.post("/v1/run/files", data={"model": "gpt-4o", "system": "Summarise.", "user": "Summarise the note"},
+                 files=[("attachments", ("note.pdf", f, "application/pdf"))])
 ```
 
-## HTTP API
+| Route | |
+| --- | --- |
+| `POST /v1/run` | JSON. Same arguments as `router_run`; `response_schema` (JSON Schema) for structured answers |
+| `POST /v1/run/files` | Form with file uploads: text, PDF with a text layer, DOCX |
+| `POST /v1/redact`, `/v1/redact/file` | Redaction only |
+| `GET /v1/deployments/{model}`, `POST /v1/deployments/check` | Deployed or not |
+| `GET /v1/connection` | Endpoint reachable? No model call |
+| `POST /v1/cost` | Price a token count |
 
-`router_api/` serves the same calls over HTTP (FastAPI), with file uploads and Swagger behind a login:
+A call that reaches the model returns 200 with `ok` and `error.kind`. 401 means a missing or wrong key;
+413, 415 and 422 mean a problem with the request or a file. More: [router_api/README.md](router_api/README.md).
+
+## 6. Inclusion/exclusion API
+
+A separate service: send the service note and the SOPs, get back which documents to retrieve and which
+not, each with its date range, reason and SOP section.
 
 ```bash
-pip install -r router_api/requirements.txt
-export MODEL_ROUTER_API_KEYS="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-python -m router_api       # http://127.0.0.1:8080/docs, password = the key
+python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs, password = an INCLUSION_API_KEYS key
 ```
 
-See [router_api/README.md](router_api/README.md).
+```bash
+curl -s http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $INCL_KEY" -H "Content-Type: application/json" -d '{
+  "service_note": "Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026. Measure: CDC.",
+  "sops": [{"title": "CDC SOP v3", "content": "2.1 Include lab results showing HbA1c. 4.1 Exclude billing statements."}],
+  "candidates": [{"id": "DocumentReference/101", "title": "Lab report - HbA1c", "date": "2026-10-02"},
+                 {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]
+}'
+```
 
-- Package reference, security rules, CLI and tests: [model_router/README.md](model_router/README.md)
-- Overview and usage guide: [docs/model_router/MODEL_ROUTER_GUIDE.md](docs/model_router/MODEL_ROUTER_GUIDE.md)
-  ([.docx](docs/model_router/Model%20Router%20Architecture%20and%20Usage%20Guide.docx))
-- Implementation specification: [docs/model_router/MODEL_ROUTER_SPEC.md](docs/model_router/MODEL_ROUTER_SPEC.md)
+Returns `inclusion` and `exclusion` (each with `candidate_ids`), `needs_review` questions, and
+`unassigned_ids` / `conflicting_ids` for anything that needs a person. SOPs can be uploaded as PDF or DOCX
+on `/v1/inclusion-exclusion/files`. Full reference: [inclusion_api/README.md](inclusion_api/README.md).
 
-Tests: `pytest -q model_router/tests router_api/tests` (offline). All identities in examples and fixtures are synthetic.
+## 7. Command line
+
+```bash
+python -m model_router connection
+python -m model_router check gpt-4o claude-haiku-4-5
+python -m model_router redact "Pt: RAO, SURESH | Mob 98450 12345" --phi '{"firstname": "Suresh"}'
+python -m model_router run gpt-4o --user "Which LOINC code is HbA1c?" --summary
+python -m model_router cost gpt-4o --input 1450 --output 190
+```
+
+## 8. What is redacted, and what is not
+
+| Part of the call | Redacted? |
+| --- | --- |
+| `user`, `history`, `attachments` | Always |
+| `system` | No: your instructions. Keep PHI out, or pass `redact_system=True` |
+| `documents` (SOPs) | No: they are cached for cost. Keep PHI out |
+
+Removed: patient and relative names, names after a title (`Dr. [NAME_2]`), DOB, phone, MRN, email, SSN,
+Aadhaar, labelled IDs, and any value you pass in `phi`. Kept: ages, visit and service dates, facility
+names, codes and drug names. If anything known still appears after redaction, the call is stopped before
+sending (`error.kind == "redaction"`).
+
+## 9. Host it
+
+Both services are one Docker image (`Dockerfile`); `SERVICE` picks which one runs. Run one container
+per service. The image holds no secrets: the endpoint and keys come from the environment.
+
+### Build and run locally
+
+```bash
+docker build -t model-router:1.0 .
+
+docker run -d --name router-api -p 8080:8080 --env-file .env model-router:1.0
+docker run -d --name inclusion-api -p 8081:8081 --env-file .env -e SERVICE=inclusion_api model-router:1.0
+
+curl http://localhost:8080/health && curl http://localhost:8081/health
+```
+
+Inside the image the services listen on `0.0.0.0`, run as uid 10001, log to stdout, and write nothing
+to disk. spaCy loads at start-up (about 1.5 s), before the port opens. Prices and redaction settings come
+from `router_config.example.json` in the image; to change them, mount your own file and set
+`MODEL_ROUTER_CONFIG`.
+
+### Push to Azure Container Registry
+
+```bash
+az acr login --name <registry>
+docker tag model-router:1.0 <registry>.azurecr.io/model-router:1.0
+docker push <registry>.azurecr.io/model-router:1.0
+```
+
+Or build in Azure without local Docker: `az acr build --registry <registry> --image model-router:1.0 .`
+
+### Azure Container Apps (simplest)
+
+```bash
+az containerapp env create -g <rg> -n model-router-env -l <region>
+
+az containerapp create -g <rg> -n inclusion-api --environment model-router-env \
+  --image <registry>.azurecr.io/model-router:1.0 --registry-server <registry>.azurecr.io \
+  --target-port 8081 --ingress external --min-replicas 1 --cpu 1 --memory 2Gi \
+  --secrets azure-key=<azure key> api-keys=<INCLUSION_API_KEYS value> \
+  --env-vars SERVICE=inclusion_api AZURE_AI_ENDPOINT=https://<resource>.services.ai.azure.com/ \
+             AZURE_AI_API_KEY=secretref:azure-key INCLUSION_API_KEYS=secretref:api-keys INCLUSION_API_DOCS=false
+```
+
+Repeat with `-n router-api`, `--target-port 8080`, `SERVICE=router_api`, `MODEL_ROUTER_API_KEYS`. Ingress
+gives HTTPS. Use `--ingress internal` when only apps in the same environment call it.
+
+### AKS
+
+Same image. Per service: a Deployment with `SERVICE`, the endpoint and the keys from a Secret (or Key Vault
+through the CSI driver), and a Service on 8080 or 8081. In outline:
+
+```yaml
+containers:
+  - name: inclusion-api
+    image: <registry>.azurecr.io/model-router:1.0
+    ports: [{containerPort: 8081}]
+    env:
+      - {name: SERVICE, value: inclusion_api}
+      - {name: AZURE_AI_ENDPOINT, value: "https://<resource>.services.ai.azure.com/"}
+      - {name: INCLUSION_API_DOCS, value: "false"}
+      - {name: AZURE_AI_API_KEY, valueFrom: {secretKeyRef: {name: model-router, key: azure-key}}}
+      - {name: INCLUSION_API_KEYS, valueFrom: {secretKeyRef: {name: model-router, key: inclusion-api-keys}}}
+    readinessProbe: {httpGet: {path: /health, port: 8081}}
+    livenessProbe: {httpGet: {path: /health, port: 8081}}
+    resources: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 2Gi}}
+    securityContext: {runAsNonRoot: true, runAsUser: 10001, allowPrivilegeEscalation: false}
+```
+
+With AKS workload identity, drop `AZURE_AI_API_KEY`, set `MODEL_ROUTER_AUTH=entra_id`, and give the
+identity the Cognitive Services OpenAI User role on the resource.
+
+### Without containers (a VM)
+
+```bash
+pip install -r requirements.txt && python -m spacy download en_core_web_sm
+uvicorn inclusion_api.app:create_app --factory --host 127.0.0.1 --port 8081 --workers 2
+```
+
+Keep it on 127.0.0.1 behind nginx or another HTTPS proxy, and run it under systemd.
+
+### Before going live
+
+- HTTPS only: API keys and patient text travel in each request. Container Apps ingress, Application
+  Gateway or an ingress controller provide it.
+- Set `*_DOCS=false` in production, or keep Swagger only on an internal URL.
+- Keys in Key Vault or platform secrets, never in the image or in git. Use different keys per service and
+  per calling system, and rotate by listing old and new together.
+- Size: about 1 GB memory per worker (spaCy). Each request spends most of its time waiting on Azure, so
+  2 workers or 2 replicas handle a steady load; scale on replicas.
+- The Azure deployment's tokens-per-minute quota is usually the real limit: watch for `rate_limited`.
+- Swagger loads its page assets from the jsDelivr CDN; where outbound internet is blocked, turn docs off.
+
+## 10. Troubleshooting
+
+| You see | Do this |
+| --- | --- |
+| `config`: azure_endpoint is not set | Set `AZURE_AI_ENDPOINT` in `.env`, and run from the folder that holds it |
+| `auth_error` | Wrong Azure key, or the Entra identity lacks the role |
+| `not_deployed` | The deployment name differs from the portal; `python -m model_router check <name>` |
+| Service won't start: set ..._KEYS | Add a key of 24+ characters to `.env` (or the container's env) |
+| 401 from the API | Send `X-API-Key`; in Swagger, log in with the key as password and press Authorize |
+| 422 "no text found" on a PDF | It is a scan; run OCR first |
+| First call slow | spaCy loads once per process; redaction then takes milliseconds |
+
+More: package reference and security rules in [model_router/README.md](model_router/README.md),
+architecture guide in [docs/model_router/MODEL_ROUTER_GUIDE.md](docs/model_router/MODEL_ROUTER_GUIDE.md),
+spec in [docs/model_router/MODEL_ROUTER_SPEC.md](docs/model_router/MODEL_ROUTER_SPEC.md).
+
+Tests (offline): `pytest -q model_router/tests router_api/tests inclusion_api/tests`.
+All identities in examples are synthetic.

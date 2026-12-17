@@ -12,3 +12,4 @@ def _clean_env(monkeypatch, tmp_path):
                 "AZURE_CLIENT_SECRET", "MODEL_ROUTER_API_KEYS", "MODEL_ROUTER_API_NO_AUTH"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("MODEL_ROUTER_CONFIG", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("MODEL_ROUTER_ENV_FILE", str(tmp_path / "absent.env"))

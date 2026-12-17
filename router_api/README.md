@@ -102,3 +102,5 @@ spaCy once (about 1.5 s) before it accepts requests.
 ```bash
 pytest -q router_api/tests      # offline: Azure is a mock transport
 ```
+
+Hosting (Docker, Container Apps, AKS): see the root [README](../README.md#9-host-it).

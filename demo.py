@@ -17,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from model_router import Doc, KnownPHI, router_detect, router_run
+from model_router.common.envfile import load_env_file
 
 
 # ---- response models (examples: change the fields to fit your workflow)
@@ -118,6 +119,7 @@ def live(gpt: str, claude: str) -> None:
 
 
 def main() -> None:
+    load_env_file()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--live", action="store_true", help="also call the models (needs router_config.json)")
     p.add_argument("--gpt", default="gpt-4o", help="GPT deployment name")

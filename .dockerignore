@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+**/._*
+**/.DS_Store
+**/__pycache__
+**/.pytest_cache
+**/tests
+docs
+model_router/router_config.json
+*.zip

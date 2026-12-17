@@ -1,5 +1,8 @@
-# holds the Azure key
+# hold the Azure key and API keys
 model_router/router_config.json
+.env
+.env.*
+!.env.example
 __pycache__/
 .pytest_cache/
 .venv/

@@ -14,6 +14,7 @@ import sys
 from typing import Any
 
 from model_router.common.config import RouterConfig
+from model_router.common.envfile import load_env_file
 from model_router.common.pricing import compute_cost
 from model_router.common.schemas import KnownPHI, Usage
 
@@ -27,6 +28,7 @@ def _phi(raw: str | None, cfg: RouterConfig) -> KnownPHI | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_env_file()
     parser = argparse.ArgumentParser(prog="python -m model_router", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", help="path to router_config.json")
