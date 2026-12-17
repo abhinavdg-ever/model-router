@@ -56,7 +56,7 @@ def client(azure):
 
 def test_needs_key_and_docs_login(client):
     assert client.post("/v1/inclusion-exclusion", json={}).status_code == 401
-    assert client.get("/v1/usage/x").status_code == 401
+    assert client.get("/v1/inclusion-exclusion/x").status_code == 401
     assert client.get("/docs").status_code == 401
     assert client.get("/docs", auth=("u", KEY)).status_code == 200
 
@@ -199,20 +199,23 @@ def test_several_sops(client, azure):
     assert "Retrieval SOP v3" in sent and "General SOP" in sent and "1.1 Exclude duplicates." in sent
 
 
-# ---- usage by request ID
+# ---- answers by request ID
 
-def test_usage_by_request_id(client, azure):
-    body = {**PATIENT, "service_note": NOTE, "sops": [SOP], "request_id": "REQ-2026-000123"}
+def test_get_answer_by_request_id_with_usage(client, azure):
+    azure.answer = decision(inclusion=[rule("Lab results", ["D1"])])
+    body = {**PATIENT, "service_note": NOTE, "sops": [SOP], "candidates": CANDIDATES, "request_id": "REQ-2026-000123"}
     first = client.post("/v1/inclusion-exclusion", headers=H, json=body)
-    client.post("/v1/inclusion-exclusion", headers=H, json=body)
     assert first.json()["request_id"] == "REQ-2026-000123" and first.headers["x-request-id"] == "REQ-2026-000123"
-    u = client.get("/v1/usage/REQ-2026-000123", headers=H).json()
-    assert u["calls"] == 2 and u["input_tokens"] == 1800 and u["output_tokens"] == 240 and u["total_tokens"] == 2040
-    assert u["cost_usd"] == round(2 * (900 * 2.5 + 120 * 10) / 1e6, 6)
-    rec = u["records"][0]
-    assert rec["caller"] == "api-key" and rec["route"] == "/v1/inclusion-exclusion" and rec["model"] == "gpt-4o"
-    assert "Gonzalez" not in json.dumps(u)
-    assert client.get("/v1/usage/unknown", headers=H).status_code == 404
+    got = client.get("/v1/inclusion-exclusion/REQ-2026-000123", headers=H).json()
+    assert got == first.json()
+    assert got["usage"]["total_tokens"] == 1020 and got["calls"] == 1 and got["total_usage"]["total_tokens"] == 1020
+    assert got["inclusion"][0]["candidate_ids"] == ["DocumentReference/MRN48213-101"]
+    second = client.post("/v1/inclusion-exclusion", headers=H, json=body).json()
+    assert second["calls"] == 2 and second["total_usage"]["total_tokens"] == 2040 and second["usage"]["total_tokens"] == 1020
+    assert second["total_cost"]["usd"] == round(2 * (900 * 2.5 + 120 * 10) / 1e6, 6)
+    assert client.get("/v1/inclusion-exclusion/REQ-2026-000123", headers=H).json()["calls"] == 2
+    assert client.get("/v1/inclusion-exclusion/unknown", headers=H).status_code == 404
+    assert client.get("/v1/inclusion-exclusion/REQ-2026-000123").status_code == 401
 
 
 def test_request_id_from_header_or_generated(client):
@@ -221,12 +224,20 @@ def test_request_id_from_header_or_generated(client):
     assert r.json()["request_id"] == "hdr-1"
     r = client.post("/v1/inclusion-exclusion", headers=H, json={**PATIENT, "service_note": NOTE, "sops": [SOP]})
     generated = r.json()["request_id"]
-    assert len(generated) == 36 and client.get(f"/v1/usage/{generated}", headers=H).json()["calls"] == 1
-    summary = client.get("/v1/usage", headers=H).json()
-    assert summary["requests"] == 2 and summary["recent"][0]["request_id"] == generated
+    assert len(generated) == 36 and client.get(f"/v1/inclusion-exclusion/{generated}", headers=H).status_code == 200
     bad = client.post("/v1/inclusion-exclusion", headers=H, json={**PATIENT, "service_note": NOTE, "sops": [SOP],
                                                                    "request_id": "has spaces"})
     assert bad.status_code == 422
+
+
+def test_only_connection_post_and_get(client):
+    spec = client.get("/openapi.json", auth=("u", KEY)).json()
+    assert sorted((path, m) for path, ms in spec["paths"].items() for m in ms) == [
+        ("/v1/connection", "get"), ("/v1/inclusion-exclusion", "post"), ("/v1/inclusion-exclusion/files", "post"),
+        ("/v1/inclusion-exclusion/{request_id}", "get")]
+    assert client.get("/v1/connection", headers=H).status_code == 200
+    assert client.get("/v1/usage", headers=H).status_code == 404
+    assert client.get("/v1/deployments/gpt-4o", headers=H).status_code == 404
 
 
 def test_usage_file(azure, tmp_path):
@@ -239,7 +250,7 @@ def test_usage_file(azure, tmp_path):
     assert line["request_id"] == "R1" and line["total_tokens"] == 1020 and "Gonzalez" not in log.read_text()
 
 
-def test_password_callers_see_only_their_own_usage(azure):
+def test_password_callers_see_only_their_own_answers(azure):
     from router_api.passwords import hash_password
     router = ModelRouter(RouterConfig(azure_endpoint=ENDPOINT, azure_api_key="a"), transport=httpx.MockTransport(azure))
     settings = ApiSettings(api_keys=(KEY,), passwords={"alice": hash_password("alice-password-123"),
@@ -247,20 +258,6 @@ def test_password_callers_see_only_their_own_usage(azure):
     with TestClient(create_app(router, settings)) as c:
         body = {**PATIENT, "service_note": NOTE, "sops": [SOP], "request_id": "R-A"}
         c.post("/v1/inclusion-exclusion", headers={"X-API-Key": "alice-password-123"}, json=body)
-        assert c.get("/v1/usage/R-A", headers={"X-API-Key": "alice-password-123"}).json()["calls"] == 1
-        assert c.get("/v1/usage/R-A", headers={"X-API-Key": "bob-password-12345"}).status_code == 404
-        assert c.get("/v1/usage/R-A", headers=H).json()["records"][0]["caller"] == "password:alice"
-
-
-# ---- deployment checks
-
-def test_deployment_checks(client, azure, monkeypatch):
-    assert client.get("/v1/deployments").status_code == 401
-    monkeypatch.setenv("INCLUSION_API_MODEL", "gpt-4.1")
-    got = client.get("/v1/deployments", headers=H).json()
-    assert [(d["model"], d["deployed"]) for d in got] == [("gpt-4.1", True)]
-    assert azure.bodies[-1]["model"] == "gpt-4.1" and azure.bodies[-1]["messages"][-1]["content"] == "ping"
-    assert client.get("/v1/deployments/claude-haiku-4-5", headers=H).json()["provider"] == "azure-claude"
-    got = client.post("/v1/deployments/check", headers=H, json={"models": ["gpt-4o", "gpt-5"]}).json()
-    assert [d["model"] for d in got] == ["gpt-4o", "gpt-5"]
-    assert client.get("/v1/connection", headers=H).status_code == 200
+        assert c.get("/v1/inclusion-exclusion/R-A", headers={"X-API-Key": "alice-password-123"}).status_code == 200
+        assert c.get("/v1/inclusion-exclusion/R-A", headers={"X-API-Key": "bob-password-12345"}).status_code == 404
+        assert c.get("/v1/inclusion-exclusion/R-A", headers=H).status_code == 200

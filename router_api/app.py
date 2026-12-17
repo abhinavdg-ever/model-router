@@ -20,11 +20,12 @@ from model_router.redaction import RedactionError
 from router_api.files import to_docs
 from router_api.schema_model import SchemaError, model_from_schema
 from router_api.security import require_auth
+from router_api.deployments import connection_routes, deployment_routes
 from router_api.service import build_app
 from router_api.service_deps import router_of
 from router_api.schemas import CostRequest, RedactRequest, RunRequest, RunResponse
 from router_api.settings import ApiSettings
-from router_api.usage import record, request_id_for
+from router_api.usage import record, request_id_for, usage_routes
 
 VERSION = "1.0.0"
 PHI_FIELD_MAP = {"other_names": "other_names", "othernames": "other_names", "other": "other"}
@@ -168,4 +169,5 @@ def create_app(router: ModelRouter | None = None, settings: ApiSettings | None =
         load_env_file()
         settings = ApiSettings.from_env()
     return build_app(title="model-router", version=VERSION, settings=settings, routers=[v1], router=router,
+                     extra=[deployment_routes, connection_routes, usage_routes],
                      description="PHI is removed locally before any model call. Authorize with an X-API-Key.")

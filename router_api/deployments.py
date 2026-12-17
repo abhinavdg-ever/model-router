@@ -1,7 +1,5 @@
-"""Deployment checks, shared by every service: is a model deployed, can the resource be reached."""
+"""Is a model deployed (model-router service); can the resource be reached (both services)."""
 from __future__ import annotations
-
-from collections.abc import Callable
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,14 +14,8 @@ class DeploymentsRequest(BaseModel):
     models: list[str] = Field(min_length=1, max_length=50)
 
 
-def deployment_routes(auth, default_models: Callable[[], list[str]] | None = None) -> APIRouter:
+def deployment_routes(auth) -> APIRouter:
     routes = APIRouter(prefix="/v1", tags=["deployments"], dependencies=[auth])
-
-    if default_models is not None:
-        @routes.get("/deployments", response_model=list[DeploymentStatus],
-                    summary="Are the models this service uses deployed? One 1-token probe each")
-        def defaults(router: ModelRouter = Depends(router_of)) -> list[DeploymentStatus]:
-            return router.check_deployments(default_models())
 
     @routes.post("/deployments/check", response_model=list[DeploymentStatus],
                  summary="Check several deployments at once")
@@ -34,6 +26,12 @@ def deployment_routes(auth, default_models: Callable[[], list[str]] | None = Non
                 summary="Is this deployment there? One 1-token probe")
     def one(model: str, router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
         return router.check_deployment(model)
+
+    return routes
+
+
+def connection_routes(auth, tag: str = "deployments") -> APIRouter:
+    routes = APIRouter(prefix="/v1", tags=[tag], dependencies=[auth])
 
     @routes.get("/connection", response_model=ConnectionStatus, summary="Can the Azure endpoint be reached? No model call")
     def connection(router: ModelRouter = Depends(router_of)) -> ConnectionStatus:

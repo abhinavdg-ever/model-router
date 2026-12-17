@@ -87,3 +87,11 @@ class InclusionResponse(BaseModel):
     cost: Cost = Cost()
     redaction: dict[str, int] = Field(default={}, description="What was removed before sending, by kind")
     error: ErrorInfo | None = None
+    calls: int = Field(default=1, description="Calls made under this request ID so far")
+    total_usage: Usage = Field(default=Usage(), description="Tokens of every call under this request ID")
+    total_cost: Cost = Field(default=Cost(), description="Cost of every call under this request ID")
+
+    def model_post_init(self, _context) -> None:
+        if self.calls == 1 and self.total_usage == Usage():
+            self.total_usage = self.usage
+            self.total_cost = self.cost

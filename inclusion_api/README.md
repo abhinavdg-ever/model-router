@@ -3,7 +3,7 @@
 Give it the patient's name and DOB, the service note and one or more SOPs; it returns which documents to
 retrieve (inclusion) and which not (exclusion), each with the date range, the reason and the SOP section
 it rests on. Pass the documents you have on hand and every one comes back in exactly one place:
-included, excluded, unassigned or conflicting. Tokens and cost are kept per request ID.
+included, excluded, unassigned or conflicting. Answers, with their tokens and cost, can be fetched again by request ID.
 
 It is a separate service from `router_api` (own port, own keys and passwords) and calls the models
 through `model_router`, so the patient's details are removed before anything leaves the machine.
@@ -39,7 +39,7 @@ How to run it (Windows, macOS/Linux, Docker, VM): [docker/inclusion-api/README.m
 | `service_note` | required | The request. Redacted |
 | `sops` | required, 1+ | `{title, content}` each. Not redacted (keep PHI out of SOPs); cached, so repeat calls cost less |
 | `candidates` | optional, up to 500 | `{id, title, date?, description?}`. Without them you get document types only |
-| `request_id` | optional | Your id (or send an `X-Request-ID` header). Generated when missing. Usage is kept under it |
+| `request_id` | optional | Your id (or send an `X-Request-ID` header). Generated when missing. `GET /v1/inclusion-exclusion/{request_id}` returns the answer |
 | `phi` | optional | Other identifiers to redact: `mrn`, `phone`, `email`, `other_names` (a guardian, say) |
 | `model` | optional | Deployment; default `INCLUSION_API_MODEL`, else `gpt-4o` |
 | `restore_phi` | `false` | Put real names back into the reasons |
@@ -85,39 +85,41 @@ curl http://127.0.0.1:8081/v1/inclusion-exclusion/files -H "X-API-Key: $KEY" \
   the lists are then empty and the HTTP status is still 200. 422 means the request itself was wrong
   (missing patient_name, an unreadable dob, no SOP).
 
-## Token usage by request ID
+## Get an answer again by request ID
 
 ```bash
-curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: $KEY"
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: $KEY"
 ```
 
-```json
-{"request_id": "REQ-2026-000123", "calls": 2, "input_tokens": 2240, "cached_tokens": 1024,
- "output_tokens": 540, "total_tokens": 2780, "cost_usd": 0.0097,
- "records": [{"time": "2026-12-17T23:04:51+00:00", "route": "/v1/inclusion-exclusion", "caller": "password:alice",
-              "model": "gpt-4o", "ok": true, "total_tokens": 1390, "cost_usd": 0.0055, "latency_ms": 4210, "...": "..."}]}
-```
+Returns the same body the POST returned, including `usage` and `cost` for that call. When several
+POSTs used the same `request_id` (a retry, a second model), you get the latest answer, and `calls`,
+`total_usage` and `total_cost` add up all of them.
 
-- Calls with the same `request_id` add up (retries, a second pass with another model).
-- `GET /v1/usage?limit=100`: the latest request IDs with their totals.
-- An API key sees every call. An access password sees only the calls made with it.
-- Records hold ids, the caller label, model, token counts, cost and timing: no patient data.
-- Kept in memory per process (the last 50,000 request IDs), so a restart clears it and each replica keeps
-  its own. For billing or audit, set `INCLUSION_API_USAGE_LOG=/data/usage.jsonl`: every call is also
-  appended there as one JSON line. In Docker, mount a volume at that folder.
+- An API key can read every answer; an access password only the answers it asked for.
+- Answers are kept in memory only (the last 10,000 request IDs) and never written to disk, because with
+  `restore_phi` they can hold real names. A restart clears them, and each replica keeps its own.
+- For a permanent record of tokens and cost, set `INCLUSION_API_USAGE_LOG=/data/usage.jsonl`: one JSON
+  line per call (request ID, caller, model, tokens, cost, timing; no patient data).
 
-## Is the model deployed?
+## Connection check
 
 ```bash
-curl http://127.0.0.1:8081/v1/deployments -H "X-API-Key: $KEY"                 # the model this service uses (INCLUSION_API_MODEL)
-curl http://127.0.0.1:8081/v1/deployments/claude-sonnet-4-5 -H "X-API-Key: $KEY" # any deployment
-curl http://127.0.0.1:8081/v1/connection -H "X-API-Key: $KEY"                  # endpoint reachable, no model call
+curl http://127.0.0.1:8081/v1/connection -H "X-API-Key: $KEY"
 ```
 
-`deployed` is `true`, `false` (404, the name does not exist on the resource) or `null` (could not tell:
-wrong Azure key, network). Each check sends a one-word prompt with a 1-token answer: no patient data,
-a fraction of a cent. `POST /v1/deployments/check` with `{"models": [...]}` checks several at once.
-Run it after deploying and before sending real traffic.
+`connected: true` when the Azure endpoint answers. No model call, no cost. To check whether a model is
+deployed, use the model-router service (`GET /v1/deployments/{model}`).
+
+## API
+
+| Method | Route | |
+| --- | --- | --- |
+| POST | `/v1/inclusion-exclusion` | JSON request above. Returns the answer with `request_id`, usage and cost |
+| POST | `/v1/inclusion-exclusion/files` | Same, as a form with SOP files (PDF, DOCX, text) |
+| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for that request ID, with tokens and cost |
+| GET | `/v1/connection` | Can the Azure endpoint be reached |
+| GET | `/health` | Liveness, no login |
+| GET | `/docs` | Swagger, behind a login |
 
 ## How it works
 
@@ -143,7 +145,7 @@ claude-sonnet-4-5) for long or conflicting SOPs.
 | `INCLUSION_API_KEYS` | | API keys for systems, comma-separated, 24+ characters |
 | `INCLUSION_API_PASSWORDS` | | Access passwords for people (hashes): `python -m router_api.passwords new <label> --service inclusion-api` |
 | `INCLUSION_API_MODEL` | `gpt-4o` | Default deployment |
-| `INCLUSION_API_USAGE_LOG` | none | File to append usage records to |
+| `INCLUSION_API_USAGE_LOG` | none | File to append one usage line per call to (no patient data) |
 | `INCLUSION_API_HOST` / `_PORT` | `127.0.0.1` / `8081` | |
 | `INCLUSION_API_DOCS` | `true` | Swagger at `/docs` behind a login |
 | `INCLUSION_API_MAX_FILE_MB` / `_MAX_FILES` | `10` / `20` | Upload limits |

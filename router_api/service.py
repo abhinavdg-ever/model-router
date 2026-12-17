@@ -15,16 +15,17 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from model_router import ModelRouter
-from router_api.deployments import deployment_routes
 from router_api.security import require_auth, require_docs_login
 from router_api.settings import ApiSettings
-from router_api.usage import UsageLog, usage_routes
+from router_api.usage import UsageLog
 
 log = logging.getLogger("model_router.api")
 
 
 def build_app(*, title: str, version: str, description: str, settings: ApiSettings, routers: Iterable[APIRouter],
-              router: ModelRouter | None = None, default_models: Callable[[], list[str]] | None = None) -> FastAPI:
+              router: ModelRouter | None = None, extra: Iterable[Callable[[Any], APIRouter]] = ()) -> FastAPI:
+    """routers carry their own auth. extra are factories taking the auth dependency: shared route sets
+    such as deployment_routes, connection_routes or usage_routes."""
     settings.check()
 
     @asynccontextmanager
@@ -41,8 +42,8 @@ def build_app(*, title: str, version: str, description: str, settings: ApiSettin
     app.state.usage = UsageLog(settings.usage_log)
     for r in routers:
         app.include_router(r)
-    app.include_router(deployment_routes(Depends(require_auth), default_models))
-    app.include_router(usage_routes(Depends(require_auth)))
+    for make in extra:
+        app.include_router(make(Depends(require_auth)))
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["GET", "POST"],
                            allow_headers=["X-API-Key", "Content-Type"])

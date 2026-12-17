@@ -13,12 +13,14 @@ from model_router import ModelRouter
 from model_router.common.envfile import load_env_file
 from router_api.files import read_limited, extract_text, to_docs
 from router_api.security import require_auth
+from router_api.deployments import connection_routes
 from router_api.service import build_app
 from router_api.service_deps import router_of
 from router_api.settings import ApiSettings
 from router_api.usage import record, request_id_for
 from inclusion_api.decide import PatientError, decide
 from inclusion_api.schemas import Candidate, InclusionRequest, InclusionResponse
+from inclusion_api.store import ResponseStore
 
 VERSION = "1.0.0"
 PREFIX = "INCLUSION_API_"
@@ -39,7 +41,7 @@ def _run(router: ModelRouter, request: Request, body: InclusionRequest, route: s
         raise HTTPException(422, str(e)) from None
     record(request, route=route, model=out.model, ok=res.ok, usage=res.usage, cost=res.cost, error=res.error,
            latency_ms=res.latency_ms)
-    return out
+    return request.app.state.responses.put(request_id, getattr(request.state, "caller", "anonymous"), out)
 
 
 def _json(raw: str | None, name: str) -> Any:
@@ -99,11 +101,22 @@ async def inclusion_exclusion_files(
     return await run_in_threadpool(_run, router, request, body, "/v1/inclusion-exclusion/files")
 
 
+@v1.get("/inclusion-exclusion/{request_id:path}", response_model=InclusionResponse,
+        summary="The answer given for a request ID, with its tokens and cost")
+def get_response(request_id: str, request: Request) -> InclusionResponse:
+    found = request.app.state.responses.get(request_id, getattr(request.state, "caller", "anonymous"))
+    if found is None:
+        raise HTTPException(404, "no answer under this request ID (kept in memory until the service restarts)")
+    return found
+
+
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None) -> FastAPI:
     if settings is None:
         load_env_file()
         settings = ApiSettings.from_env(PREFIX, port=8081)
-    return build_app(title="inclusion-exclusion", version=VERSION, settings=settings, routers=[v1], router=router,
-                     default_models=lambda: [_default_model()],
+    app = build_app(title="inclusion-exclusion", version=VERSION, settings=settings, routers=[v1], router=router,
+                    extra=[lambda auth: connection_routes(auth, tag="status")],
                      description="Which documents to retrieve for a service note, by the SOPs. Patient details "
                                  "are removed locally before any model call. Authorize with an X-API-Key.")
+    app.state.responses = ResponseStore()
+    return app

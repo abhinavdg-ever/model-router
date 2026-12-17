@@ -17,6 +17,7 @@ token counts and cost.
 - [4. Use it from Python](#4-use-it-from-python)
 - [5. Use the HTTP API](#5-use-the-http-api)
 - [6. Inclusion/exclusion API](#6-inclusionexclusion-api)
+- [API reference](#api-reference)
 - [7. Command line](#7-command-line)
 - [8. What is redacted, and what is not](#8-what-is-redacted-and-what-is-not)
 - [9. Host it](#9-host-it)
@@ -272,16 +273,46 @@ python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs
 
 ```bash
 curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Content-Type: application/json" --data @request.json
-curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: $KEY"      # tokens and cost for that request
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: $KEY"   # the answer again, with tokens and cost
 ```
 
 - Returns `inclusion` and `exclusion` (each with `candidate_ids`), `needs_review` questions, and
   `unassigned_ids` / `conflicting_ids` for anything that needs a person.
 - The name and DOB are removed before sending; the model sees `[NAME_1], age 46`.
 - SOPs can be uploaded as PDF or DOCX on `/v1/inclusion-exclusion/files`.
-- `GET /v1/deployments` checks that the model it uses is deployed; `/v1/deployments/<name>` any other.
 
 Full reference: [inclusion_api/README.md](inclusion_api/README.md).
+
+## API reference
+
+Both services take an API key or access password in the `X-API-Key` header on every `/v1` route.
+Swagger at `/docs` (login: any username, key or password as the password). `/health` needs no login.
+
+**model-router** (port 8080)
+
+| Method | Route | |
+| --- | --- | --- |
+| POST | `/v1/run` | Redact, call GPT or Claude, validate. JSON: `model`, `system`, `user`, `documents`, `attachments`, `phi`, `response_schema`, `request_id`, ... |
+| POST | `/v1/run/files` | Same, as a form with `attachments` (redacted) and `documents` (not redacted) files |
+| POST | `/v1/redact` | Redact text locally; nothing is sent |
+| POST | `/v1/redact/file` | Redact an uploaded file locally; nothing is sent |
+| GET | `/v1/deployments/{model}` | Is this model deployed? `deployed`: true / false / null |
+| POST | `/v1/deployments/check` | Several at once: `{"models": ["gpt-4o", "claude-haiku-4-5"]}` |
+| GET | `/v1/connection` | Can the Azure endpoint be reached? No model call |
+| POST | `/v1/cost` | Price a token count |
+| GET | `/v1/usage/{request_id}` | Tokens and cost recorded under a request ID |
+| GET | `/v1/usage` | Latest request IDs with totals |
+
+**inclusion-api** (port 8081)
+
+| Method | Route | |
+| --- | --- | --- |
+| POST | `/v1/inclusion-exclusion` | JSON: `patient_name`, `dob`, `service_note`, `sops` (1+), `candidates`, `request_id`. Returns inclusion and exclusion lists, usage and cost |
+| POST | `/v1/inclusion-exclusion/files` | Same, as a form with SOP files (PDF, DOCX, text) |
+| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for that request ID, with its tokens and cost |
+| GET | `/v1/connection` | Can the Azure endpoint be reached? No model call |
+
+Details: [router_api/README.md](router_api/README.md), [inclusion_api/README.md](inclusion_api/README.md).
 
 ## 7. Command line
 

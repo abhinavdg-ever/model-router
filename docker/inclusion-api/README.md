@@ -235,27 +235,25 @@ The answer lists `inclusion` and `exclusion` rules with `candidate_ids`, plus `n
 `unassigned_ids` and `conflicting_ids` for a person to look at. The patient name and DOB are removed
 before sending; the model gets the age instead of the DOB.
 
-**Is the model deployed?**
+**Get the answer again, with its tokens and cost:**
 
 ```bash
-curl http://127.0.0.1:8081/v1/deployments -H "X-API-Key: <key or access password>"
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: <key or access password>"
 ```
 
-Returns `deployed: true` for the model this service uses (`INCLUSION_API_MODEL`, default `gpt-4o`),
-`false` if that deployment does not exist on your Azure resource, `null` when it could not tell (wrong
-Azure key, no network). Any other model: `/v1/deployments/<name>`. Run it right after starting the
-container.
+Same body as the POST returned: the lists, `usage` (input, output, total tokens) and `cost`. Several
+POSTs under one `request_id` add up in `calls`, `total_usage` and `total_cost`. Answers are kept in
+memory until the service restarts; an access password sees only its own.
 
-**Tokens and cost for a request ID:**
+**Is Azure reachable?**
 
 ```bash
-curl http://127.0.0.1:8081/v1/usage/REQ-2026-000123 -H "X-API-Key: <key or access password>"
-curl "http://127.0.0.1:8081/v1/usage?limit=50" -H "X-API-Key: <key or access password>"
+curl http://127.0.0.1:8081/v1/connection -H "X-API-Key: <key or access password>"
 ```
 
-The first gives calls, input/output/total tokens and cost for that ID (calls under the same ID add up);
-the second the latest IDs with totals. An access password sees only its own calls. These are kept in
-memory and cleared on restart; to keep them, write them to a file on a volume:
+(Whether a model is deployed is checked on the model-router service: `/v1/deployments/{model}`.)
+
+For a permanent token and cost record, write one line per call to a file on a volume:
 
 ```bash
 docker run -d --name inclusion-api --env-file .env -e INCLUSION_API_HOST=0.0.0.0 -e INCLUSION_API_USAGE_LOG=/data/usage.jsonl -v inclusion-usage:/data -p 127.0.0.1:8081:8081 --restart unless-stopped inclusion-api
@@ -264,6 +262,13 @@ docker run -d --name inclusion-api --env-file .env -e INCLUSION_API_HOST=0.0.0.0
 Without Docker, set `INCLUSION_API_USAGE_LOG=usage.jsonl` in `.env`. Fields and behaviour:
 [inclusion_api/README.md](../../inclusion_api/README.md). The default model is `gpt-4o`; set
 `INCLUSION_API_MODEL` in `.env` to change it.
+
+| Method | Route | |
+| --- | --- | --- |
+| POST | `/v1/inclusion-exclusion` | JSON request |
+| POST | `/v1/inclusion-exclusion/files` | Form with SOP files |
+| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for a request ID, with tokens and cost |
+| GET | `/v1/connection` | Azure endpoint reachable |
 
 ## 8. Problems
 
