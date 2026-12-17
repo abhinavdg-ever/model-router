@@ -330,8 +330,7 @@ Or both at once: `docker compose up -d --build` (`docker-compose.yml`).
 The images hold no secrets (endpoint, keys and passwords come from the environment), run as uid 10001
 and log to stdout. spaCy loads at start-up (about 1.5 s) before the port opens. Prices and redaction
 settings come from `router_config.example.json` in the image; to change them, mount your own file and
-set `MODEL_ROUTER_CONFIG`. Every push to `main` builds both images and smoke-tests them on GitHub
-Actions (`.github/workflows/docker.yml`).
+set `MODEL_ROUTER_CONFIG`.
 
 ### Push to Azure Container Registry
 
