@@ -137,6 +137,32 @@ def test_gazetteer_without_evidence(text):
     assert kinds(D5, text) == []
 
 
+@pytest.mark.parametrize("text,value", [
+    ("Records for Jane Roe, DOB 03/04/1950", "Jane Roe"),           # surname not on any list
+    ("Records for Jane Roe", "Jane Roe"),
+    ("Records for JANE ROE, MRN 12345", "JANE ROE"),
+    ("Records for Jane O'Neil-Diaz, DOB 03/04/1950", "Jane O'Neil-Diaz"),
+    ("Records for Jane Fox.", "Jane Fox"),                          # common word, but the phrase ends
+    ("Records for Jane Smith", "Jane Smith"),                       # common word that is also a surname
+])
+def test_gazetteer_takes_the_word_after_a_first_name(text, value):
+    assert ("name", value) in kinds(D5, text)
+
+
+@pytest.mark.parametrize("text,value", [
+    ("Records for Jane Metformin 500 mg", "Jane"),                  # allowlisted term
+    ("Records for Jane mentioned pain", "Jane"),                    # not capitalised
+    ("Records for Jane Presented with pain", "Jane"),               # common word mid-sentence
+])
+def test_gazetteer_leaves_the_next_word_alone(text, value):
+    assert ("name", value) in kinds(D5, text)
+
+
+def test_unlisted_surname_is_redacted_end_to_end(redactor):
+    out = redactor.session().redact("Records for Jane Roe, DOB 03/04/1950, Ph: 555-201-3344")
+    assert "Roe" not in out and "Jane" not in out
+
+
 @pytest.mark.parametrize("text", ["Summarise", "Translate", "Review"])
 def test_spacy_lone_word_is_not_a_name(redactor, text):
     assert kinds(NamesNerDetector(), text) == []

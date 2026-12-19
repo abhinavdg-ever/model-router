@@ -21,6 +21,10 @@ CONTEXT_BEFORE = re.compile(
 # a stand-in for "other PHI nearby": phones, emails, IDs with digits, labelled values
 PHI_NEAR = re.compile(r"\+?\d[\d\s().-]{6,}\d|[\w.+-]+@[\w-]+\.[\w.-]+|\b(?i:dob|mrn|uhid|ssn)\b")
 NEAR = 40
+# the word after a found first name: "Jane Roe", "Jane O'Neil-Diaz", "JANE ROE"
+NEXT_WORD = re.compile(r"[ \t]+([A-Z][A-Za-z'-]+)(?=[^A-Za-z]|$)")
+# what may follow a common word for it still to read as a surname: end of a phrase
+PHRASE_END = re.compile(r"^(?:[ \t]*(?:[,;:.)\]]|$|\n)|[ \t]+(?i:dob|mrn|ph|phone|age|ssn)\b)")
 
 
 def _load(name: str) -> frozenset[str]:
@@ -57,8 +61,11 @@ class GazetteerDetector:
     name = "gazetteer"
 
     def __init__(self, allowlist_path: str | None = None) -> None:
-        self.names = first_names() | last_names()
-        self.skip = common_words() | allowlist(allowlist_path)
+        self.first = first_names()
+        self.names = self.first | last_names()
+        self.common = common_words()
+        self.allow = allowlist(allowlist_path)
+        self.skip = self.common | self.allow
 
     def _candidate(self, word: str) -> bool:
         if len(word) < 2 or not (word.istitle() or word.isupper()):
@@ -83,9 +90,26 @@ class GazetteerDetector:
         for g in groups:
             start, end = g[0].start(), g[-1].end()
             if len(g) > 1 or self._has_context(text, start) or self._near_phi(text, start, end, near):
+                end = self._surname_end(text, g[-1].group(), end)
                 value = text[start:end]
                 spans.append(Span(start, end, "name", name_key(value), PRIORITY[self.name], self.name))
         return spans
+
+    def _surname_end(self, text: str, last: str, end: int) -> int:
+        """A capitalised word right after a first name is taken as the surname even when it is
+        not on the surname list. A common English word counts only where a phrase ends after it,
+        so "Jane Roe, DOB" and "Records for Jane Fox." widen but "Mary Presented with" does not."""
+        if last.lower() not in self.first:
+            return end
+        m = NEXT_WORD.match(text, end)
+        if not m:
+            return end
+        word = m.group(1).lower()
+        if word in self.allow:
+            return end
+        if word in self.common and word not in self.names and not PHRASE_END.match(text[m.end():]):
+            return end
+        return m.end()
 
     @staticmethod
     def _has_context(text: str, start: int) -> bool:
