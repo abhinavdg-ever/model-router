@@ -1,0 +1,28 @@
+# Both services on a VM: model-router on port 1010, inclusion-api on port 1011.
+#   docker compose -f docker-compose.vm.yml up -d --build
+# Settings come from .env next to this file. Plain HTTP: allow only trusted addresses in the VM's
+# network security group (Docker bypasses ufw). Behind Caddy or nginx on the same VM, set
+# BIND_ADDRESS=127.0.0.1 in .env.
+name: model-router-vm
+services:
+  model-router:
+    build: {context: ., dockerfile: docker/model-router/Dockerfile}
+    image: model-router:latest
+    env_file: .env
+    environment:
+      MODEL_ROUTER_API_HOST: 0.0.0.0
+      MODEL_ROUTER_API_PORT: "8080"
+      MODEL_ROUTER_CONFIG: /app/model_router/router_config.example.json
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:1010:8080"]
+    restart: unless-stopped
+
+  inclusion-api:
+    build: {context: ., dockerfile: docker/inclusion-api/Dockerfile}
+    image: inclusion-api:latest
+    env_file: .env
+    environment:
+      INCLUSION_API_HOST: 0.0.0.0
+      INCLUSION_API_PORT: "8081"
+      MODEL_ROUTER_CONFIG: /app/model_router/router_config.example.json
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:1011:8081"]
+    restart: unless-stopped

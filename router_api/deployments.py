@@ -1,7 +1,7 @@
 """Is a model deployed (model-router service); can the resource be reached (both services)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from model_router import ConnectionStatus, DeploymentStatus, ModelRouter
@@ -24,7 +24,8 @@ def deployment_routes(auth) -> APIRouter:
 
     @routes.get("/deployments/{model}", response_model=DeploymentStatus,
                 summary="Is this deployment there? One 1-token probe")
-    def one(model: str, router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
+    def one(model: str = Path(openapi_examples={"example": {"value": "gpt-4o"}}),
+            router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
         return router.check_deployment(model)
 
     return routes

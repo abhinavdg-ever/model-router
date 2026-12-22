@@ -211,17 +211,29 @@ def test_run_files_pdf_and_docx(client, azure):
     assert set(r["found_phi"]["name"]) == {"Priya Nair", "Lakshmi Iyer"}
 
 
-def test_run_files_phi_history_and_schema_as_json_fields(client, azure):
+def test_run_files_phi_and_model_options(client, azure):
     files = [("attachments", ("n.txt", b"RAO, SURESH seen", "text/plain"))]
     data = {"model": "gpt-4o", "system": "s", "user": "q", "phi": json.dumps({"firstname": "Suresh", "lastname": "Rao"}),
             "history": json.dumps([{"role": "user", "content": "about Suresh"}, {"role": "assistant", "content": "ok"}]),
-            "temperature": "0.3"}
+            "temperature": "0.3", "max_tokens": "50"}
     r = client.post("/v1/run/files", headers=H, files=files, data=data).json()
     body = azure.bodies[0]
     assert r["ok"] and body["temperature"] == 0.3 and "Suresh" not in json.dumps(body)
+    assert 50 in body.values()
     assert client.post("/v1/run/files", headers=H, files=files, data={**data, "phi": "not json"}).status_code == 422
+    assert client.post("/v1/run/files", headers=H, files=files, data={**data, "phi": "[]"}).status_code == 422
     assert client.post("/v1/run/files", headers=H, files=files,
                        data={**data, "history": '[{"role": "x"}]'}).status_code == 422
+    assert client.post("/v1/run/files", headers=H, files=files, data={**data, "response_schema": "[1]"}).status_code == 422
+
+
+def test_run_files_response_schema(client, azure):
+    azure.replies.append(httpx.Response(200, json={"model": "gpt-4o", "choices": [
+        {"message": {"content": '{"hba1c": 7.2}'}, "finish_reason": "stop"}], "usage": {}}))
+    schema = {"type": "object", "properties": {"hba1c": {"type": "number"}}, "required": ["hba1c"]}
+    r = client.post("/v1/run/files", headers=H, files=[("attachments", ("n.txt", b"HbA1c 7.2", "text/plain"))],
+                    data={"model": "gpt-4o", "system": "s", "user": "q", "response_schema": json.dumps(schema)}).json()
+    assert r["ok"] and r["parsed"] == {"hba1c": 7.2}
 
 
 @pytest.mark.parametrize("name,content,code", [
@@ -317,3 +329,18 @@ def test_run_usage_by_request_id(client):
 
 def test_router_api_has_no_default_models_route(client):
     assert client.get("/v1/deployments", headers=H).status_code in (404, 405)
+
+
+def test_swagger_form_examples_are_accepted(client):
+    """Try it out sends every prefilled field, so the examples must be valid together."""
+    spec = client.get("/openapi.json", auth=("anyone", KEY)).json()
+    ref = spec["paths"]["/v1/run/files"]["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]["$ref"]
+    fields = spec["components"]["schemas"][ref.rsplit("/", 1)[1]]["properties"]
+    form = {name: str(f["examples"][0]) for name, f in fields.items() if "examples" in f}
+    assert set(fields) == {"model", "system", "user", "attachments", "documents", "phi", "response_schema",
+                           "temperature", "max_tokens", "request_id", "history", "restore_phi", "redact_system",
+                           "return_found_phi"}
+    form |= {"attachments": "", "documents": ""}   # what Swagger sends for blank lists
+    r = client.post("/v1/run/files", files={k: (None, v) for k, v in form.items()}, headers={"X-API-Key": KEY})
+    assert r.status_code == 200, r.json()
+    assert r.json()["ok"] and r.json()["parsed"] is None

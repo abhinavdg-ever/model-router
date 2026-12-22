@@ -8,11 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from model_router import Detection, DeploymentStatus, Doc, LLMResult, Message
 
 EXAMPLE_NOTE = "Get all Medical records for Abhinav - Ph: 8105674887"
+EXAMPLE_REQUEST_ID = "REQ-2026-000123"
 
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "model": "gpt-4o", "system": "You are a clinical coding assistant.", "user": "Which LOINC code is HbA1c?"}]})
+        "model": "gpt-4o", "system": "You are a clinical coding assistant.", "user": "Which LOINC code is HbA1c?",
+        "request_id": EXAMPLE_REQUEST_ID}]})
 
     model: str = Field(description="Deployment name. claude-* goes to Claude, anything else to Azure OpenAI")
     system: str = Field(description="Instructions. Not redacted: keep PHI out")
@@ -52,7 +54,8 @@ class RedactRequest(BaseModel):
 
 
 class CostRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
+        "model": "gpt-4o", "input_tokens": 1200, "output_tokens": 300}]})
 
     model: str
     input_tokens: int = Field(ge=0)

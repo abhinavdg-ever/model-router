@@ -1,9 +1,9 @@
 """Request, model answer and response."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from model_router import Cost, Doc, ErrorInfo, Usage
 
@@ -18,74 +18,177 @@ class Candidate(BaseModel):
     description: str | None = None
 
 
+class Tab(BaseModel):
+    """A tab or menu entry in the browser UI."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, description="As shown in the UI; returned as is")
+    description: str | None = Field(default=None, description="What it holds, when you have a UI mapping")
+
+
+RequestType = Literal["fhir", "browser"]
+
+_EXAMPLE = {
+    "request_id": "REQ-2026-000123",
+    "service_note": "Retrieve records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026, HEDIS CDC measure.",
+    "sops": [{"title": "Retrieval SOP v3", "content": "Include lab results with HbA1c within the "
+              "measurement year. Exclude billing statements and records outside the DOS range."}],
+    "patient_name": "Maria Gonzalez",
+    "dob": "1980-03-14",
+}
+EXAMPLES = {
+    "fhir": {"summary": "FHIR: files and LOINC codes", "value": {"request_type": "fhir", **_EXAMPLE, "candidates": [
+        {"id": "DocumentReference/101", "title": "Lab report", "date": "2026-10-02"},
+        {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]}},
+    "browser": {"summary": "Browser automation: tabs to open", "value": {
+        "request_type": "browser", **_EXAMPLE, "tabs": [
+            "Lab Results", "Billing", {"name": "Chart Review", "description": "Progress notes and visit summaries"}]}},
+}
+
+
 class InclusionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "request_id": "REQ-2026-000123",
-        "patient_name": "Maria Gonzalez",
-        "dob": "1980-03-14",
-        "service_note": "Retrieve records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026, HEDIS CDC measure.",
-        "sops": [{"title": "Retrieval SOP v3", "content": "Include lab results with HbA1c within the "
-                  "measurement year. Exclude billing statements and records outside the DOS range."}],
-        "candidates": [{"id": "DocumentReference/101", "title": "Lab report", "date": "2026-10-02"},
-                       {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]}]})
+    model_config = ConfigDict(extra="forbid")
+
+    request_type: RequestType = Field(description=(
+        "fhir: files and LOINC codes. browser: tabs to open, or document types when no tabs are given"))
 
     request_id: str | None = Field(default=None, description=(
         "Your id for this request (or send X-Request-ID); generated when omitted. Tokens and cost are kept "
         "under it: GET /v1/usage/{request_id}"))
-    patient_name: str = Field(min_length=1, description=(
-        "As 'First Last', 'First M. Last' or 'Last, First'. Redacted wherever it appears; never sent"))
-    dob: str = Field(min_length=1, description=(
-        "YYYY-MM-DD or MM/DD/YYYY. Never sent: the model gets the age instead (90 or older above 89)"))
+    patient_name: str | None = Field(default=None, min_length=1, description=(
+        "Optional, recommended: makes redaction exact. As 'First Last', 'First M. Last' or 'Last, First'. Redacted wherever it appears; never sent"))
+    dob: str | None = Field(default=None, min_length=1, description=(
+        "Optional; needed for SOP age rules. YYYY-MM-DD or MM/DD/YYYY. Never sent: the model gets the age instead (90 or older above 89)"))
     service_note: str = Field(description="What is being asked for. Redacted before the model sees it")
     sops: list[Doc] = Field(min_length=1, description="One or more SOPs to apply. Not redacted (keep PHI out), cached")
-    candidates: list[Candidate] = Field(default=[], max_length=500, description=(
-        "Documents on hand. Given: each is placed in inclusion, exclusion or unassigned. "
+    candidates: list[str | Candidate] = Field(default=[], max_length=500, description=(
+        "Documents to choose from, as names or {id, title, date, description}. Given: the answer is limited to these "
+        "and uses their names, even when document_types is given too. "
         "Omitted: the answer lists document types only"))
+    tabs: list[str | Tab] = Field(default=[], max_length=500, description=(
+        "For browser, ignored otherwise. Tabs in the UI, as names or {name, description}. Given: the "
+        "answer is limited to these. Omitted: the answer lists document types"))
+    document_types: list[str] = Field(default=[], max_length=500, description=(
+        "All possible document types. Without candidates, the answer uses these names only. Without either, it uses "
+        "generic names from the SOP"))
     phi: dict[str, Any] | None = Field(default=None, description=(
         "Other known identifiers to redact: mrn, phone, email, other_names (e.g. a guardian)"))
     model: str | None = Field(default=None, description="Deployment; default INCLUSION_API_MODEL or gpt-4o")
     restore_phi: bool = Field(default=False, description="Put real values back into the reasons")
 
+    @field_validator("candidates")
+    @classmethod
+    def _names_to_candidates(cls, value: list[str | Candidate]) -> list[Candidate]:
+        return [Candidate(id=c, title=c) if isinstance(c, str) else c for c in value]
+
 
 class Rule(BaseModel):
     """One kind of document the SOPs say to include or to exclude for this request."""
     document_type: str = Field(description="Kind of document, in the SOP's words")
-    date_from: str | None = Field(description="Start of the date range that applies, YYYY-MM-DD, or null")
-    date_to: str | None = Field(description="End of the date range that applies, YYYY-MM-DD, or null")
+    type_label: str | None = Field(description="Label (P1, P2, ...) of the allowed document type this is; null if none")
+    dos_from: str | None = Field(description="Start of the date-of-service range that applies, YYYY-MM-DD, or null")
+    dos_to: str | None = Field(description="End of the date-of-service range that applies, YYYY-MM-DD, or null")
+    dos_dates: list[str] = Field(description="Single dates of service, YYYY-MM-DD, when dates are listed, not a range")
     reason: str = Field(description="Why, in one sentence, citing the service note or SOP")
+    decision: Literal["include", "exclude"] = Field(description="include: retrieve it. exclude: do not")
     sop_reference: str | None = Field(description="SOP title and section the reason rests on, or null")
     candidates: list[str] = Field(description="Labels (D1, D2, ...) of the listed documents this rule covers")
 
 
+class Loinc(BaseModel):
+    code: str = Field(description="LOINC code, e.g. 11502-2")
+    name: str = Field(description="Its LOINC name")
+
+
+DosSource = Literal["service_note", "request_type", "sop", "none"]
+
+
+class FhirRule(Rule):
+    loinc_codes: list[Loinc] = Field(description="LOINC codes that find this kind of document in FHIR")
+
+
 class Decision(BaseModel):
-    """Inclusion and exclusion lists for one retrieval request."""
-    inclusion: list[Rule]
-    exclusion: list[Rule]
+    """What to include and exclude for one retrieval request."""
+    dos_source: DosSource = Field(description="Where the top-level DOS comes from")
+    dos_from: str | None = Field(description="Start of the service note's date-of-service range, YYYY-MM-DD, or null")
+    dos_to: str | None = Field(description="End of the service note's date-of-service range, YYYY-MM-DD, or null")
+    dos_dates: list[str] = Field(description="The service note's single dates of service, YYYY-MM-DD, else empty")
+    rules: list[Rule]
     needs_review: list[str] = Field(description="Points the SOPs do not settle, as short questions")
 
 
-class RuleOut(BaseModel):
+class FhirDecision(BaseModel):
+    """What to include and exclude for one FHIR retrieval request, with LOINC codes."""
+    dos_source: DosSource = Field(description="Where the top-level DOS comes from")
+    dos_from: str | None = Field(description="Start of the service note's date-of-service range, YYYY-MM-DD, or null")
+    dos_to: str | None = Field(description="End of the service note's date-of-service range, YYYY-MM-DD, or null")
+    dos_dates: list[str] = Field(description="The service note's single dates of service, YYYY-MM-DD, else empty")
+    rules: list[FhirRule]
+    needs_review: list[str] = Field(description="Points the SOPs do not settle, as short questions")
+
+
+class LoincOut(Loinc):
+    source: Literal["sop", "model"] = Field(description=(
+        "sop: the code is written in your SOP, note or document list. model: suggested by the model, verify it"))
+
+
+class Dos(BaseModel):
+    """A date-of-service range. "from" and "to" in JSON."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str | None = Field(default=None, alias="from", description="YYYY-MM-DD")
+    to: str | None = Field(default=None, description="YYYY-MM-DD")
+
+
+class RowBase(BaseModel):
     document_type: str
-    date_from: str | None = None
-    date_to: str | None = None
+    dos: Dos | None = Field(default=None, description="Date-of-service range; null when dos_list is used")
+    dos_list: list[str] | None = Field(default=None, description="Separate dates of service; null when dos is used")
     reason: str
     sop_reference: str | None = None
-    candidate_ids: list[str] = []
+
+
+class FhirRow(RowBase):
+    """One document type and LOINC code. A type with several codes has several rows."""
+    loinc: LoincOut | None = Field(description="null when no reliable code is known")
+    files: list[str] = Field(default=[], description="Your documents of this type")
+
+
+class BrowserRow(RowBase):
+    """One document type and tab. A type found in several tabs has several rows."""
+    tab_name: str | None = Field(description="One of your tabs; null when none were given or none fits")
+
+
+class Redaction(BaseModel):
+    counts: dict[str, int] = Field(default={}, description="What was removed before sending, by kind")
+    sent_text: str = Field(default="", description=(
+        "The exact request text sent to the model, after redaction. The SOPs and fixed instructions go separately"))
+
+
+class Summary(BaseModel):
+    included: list[str] = Field(default=[], description="Document types to retrieve")
+    excluded: list[str] = Field(default=[], description="Document types not to retrieve")
 
 
 class InclusionResponse(BaseModel):
     request_id: str = Field(description="Look up tokens and cost with GET /v1/usage/{request_id}")
     ok: bool
-    inclusion: list[RuleOut] = []
-    exclusion: list[RuleOut] = []
+    request_type: RequestType
+    dos: Dos | None = Field(default=None, description="The request's dates of service, as a range")
+    dos_list: list[str] | None = Field(default=None, description="Or as separate dates")
+    dos_source: DosSource = Field(default="none", description=(
+        "service_note: dates in the note. request_type: years configured for this request type. sop: an SOP rule"))
+    summary: Summary = Field(default=Summary(), description="The answer in short: names only")
+    inclusion: list[FhirRow] | list[BrowserRow] = []
+    exclusion: list[FhirRow] | list[BrowserRow] = []
     needs_review: list[str] = []
-    unassigned_ids: list[str] = Field(default=[], description="Candidates no rule covered: review by hand")
+    unassigned_ids: list[str] = Field(default=[], description="Candidates, tabs or document types no rule covered: review by hand")
     conflicting_ids: list[str] = Field(default=[], description=(
-        "Candidates the model put in both lists: removed from both, review by hand"))
+        "Candidates or document types the model put in both lists: removed from both, review by hand"))
     model: str
     usage: Usage = Usage()
     cost: Cost = Cost()
-    redaction: dict[str, int] = Field(default={}, description="What was removed before sending, by kind")
+    redaction: Redaction = Redaction()
     error: ErrorInfo | None = None
     calls: int = Field(default=1, description="Calls made under this request ID so far")
     total_usage: Usage = Field(default=Usage(), description="Tokens of every call under this request ID")

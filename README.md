@@ -249,8 +249,9 @@ generated one. A call that reaches the model returns 200 with `ok` and `error.ki
 
 ## 6. Inclusion/exclusion API
 
-A separate service: send the patient's name and DOB, the service note and one or more SOPs; get back
-which documents to retrieve and which not, each with its date range, reason and SOP section.
+A separate service: send the request type, the service note and one or more SOPs; get back which documents
+to retrieve and which not, each with its dates of service, reason and SOP section. `fhir` requests get files
+and LOINC codes; `browser` requests get the tabs to open.
 
 ```bash
 python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs
@@ -260,6 +261,7 @@ python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs
 
 ```json
 {
+  "request_type": "fhir",
   "request_id": "REQ-2026-000123",
   "patient_name": "Maria J. Gonzalez",
   "dob": "1980-03-14",
@@ -276,9 +278,9 @@ curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Conte
 curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: $KEY"   # the answer again, with tokens and cost
 ```
 
-- Returns `inclusion` and `exclusion` (each with `candidate_ids`), `needs_review` questions, and
+- Returns `inclusion` and `exclusion` (rows with document type, DOS, and LOINC code and files or tab name), the redacted text sent, `needs_review` questions, and
   `unassigned_ids` / `conflicting_ids` for anything that needs a person.
-- The name and DOB are removed before sending; the model sees `[NAME_1], age 46`.
+- `patient_name` and `dob` are optional but recommended. They are removed before sending; the model sees `[NAME_1], age 46`.
 - SOPs can be uploaded as PDF or DOCX on `/v1/inclusion-exclusion/files`.
 
 Full reference: [inclusion_api/README.md](inclusion_api/README.md).
@@ -293,7 +295,7 @@ Swagger at `/docs` (login: any username, key or password as the password). `/hea
 | Method | Route | |
 | --- | --- | --- |
 | POST | `/v1/run` | Redact, call GPT or Claude, validate. JSON: `model`, `system`, `user`, `documents`, `attachments`, `phi`, `response_schema`, `request_id`, ... |
-| POST | `/v1/run/files` | Same, as a form with `attachments` (redacted) and `documents` (not redacted) files |
+| POST | `/v1/run/files` | Form: `model`, `system`, `user`, `attachments` (files, redacted), `documents` (files, not redacted), `phi`, `response_schema`, `temperature`, `max_tokens`, `request_id`, ... |
 | POST | `/v1/redact` | Redact text locally; nothing is sent |
 | POST | `/v1/redact/file` | Redact an uploaded file locally; nothing is sent |
 | GET | `/v1/deployments/{model}` | Is this model deployed? `deployed`: true / false / null |
@@ -307,7 +309,7 @@ Swagger at `/docs` (login: any username, key or password as the password). `/hea
 
 | Method | Route | |
 | --- | --- | --- |
-| POST | `/v1/inclusion-exclusion` | JSON: `patient_name`, `dob`, `service_note`, `sops` (1+), `candidates`, `request_id`. Returns inclusion and exclusion lists, usage and cost |
+| POST | `/v1/inclusion-exclusion` | JSON: `request_type`, `service_note`, `sops` (1+), `candidates` or `tabs`, `patient_name`, `dob`, `request_id`. Returns files and LOINC codes or tabs, DOS, usage and cost |
 | POST | `/v1/inclusion-exclusion/files` | Same, as a form with SOP files (PDF, DOCX, text) |
 | GET | `/v1/inclusion-exclusion/{request_id}` | The answer for that request ID, with its tokens and cost |
 | GET | `/v1/connection` | Can the Azure endpoint be reached? No model call |
@@ -357,7 +359,8 @@ docker run -d --name model-router --env-file .env -e MODEL_ROUTER_API_HOST=0.0.0
 docker run -d --name inclusion-api --env-file .env -e INCLUSION_API_HOST=0.0.0.0 -p 127.0.0.1:8081:8081 --restart unless-stopped inclusion-api
 ```
 
-Or both at once: `docker compose up -d --build` (`docker-compose.yml`).
+Or both at once: `docker compose up -d --build` (`docker-compose.yml`). On a VM with ports 1010 and 1011:
+`docker compose -f docker-compose.vm.yml up -d --build`.
 
 The images hold no secrets (endpoint, keys and passwords come from the environment), run as uid 10001
 and log to stdout. spaCy loads at start-up (about 1.5 s) before the port opens. Prices and redaction

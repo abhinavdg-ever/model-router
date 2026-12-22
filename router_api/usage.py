@@ -12,7 +12,7 @@ import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 from pydantic import BaseModel
 
 from model_router import Cost, ErrorInfo, Usage
@@ -129,7 +129,7 @@ def usage_routes(auth) -> APIRouter:
     routes = APIRouter(prefix="/v1/usage", tags=["usage"], dependencies=[auth])
 
     @routes.get("/{request_id:path}", response_model=RequestUsage, summary="Tokens and cost for one request ID")
-    def by_id(request_id: str, request: Request) -> RequestUsage:
+    def by_id(request: Request, request_id: str = Path(openapi_examples={"example": {"value": "REQ-2026-000123"}})) -> RequestUsage:
         records = _visible(request, request.app.state.usage.get(request_id))
         if not records:
             raise HTTPException(404, "no calls recorded under this request ID in this process")

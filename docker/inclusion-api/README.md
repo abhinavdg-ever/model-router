@@ -199,6 +199,7 @@ Write the request to a file, `request.json` (avoids quoting differences between 
 
 ```json
 {
+  "request_type": "fhir",
   "request_id": "REQ-2026-000123",
   "patient_name": "Maria J. Gonzalez",
   "dob": "1980-03-14",
@@ -228,10 +229,11 @@ Invoke-RestMethod http://127.0.0.1:8081/v1/inclusion-exclusion -Method Post -Hea
 SOPs as files (PDF, DOCX or text), candidates as JSON text:
 
 ```bash
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/files -H "X-API-Key: <key or access password>" -F "patient_name=Maria J. Gonzalez" -F dob=1980-03-14 -F request_id=REQ-2026-000123 -F sops=@cdc_sop.pdf -F sops=@general_sop.docx -F "service_note=Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026." -F candidates=@candidates.json
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/files -H "X-API-Key: <key or access password>" -F request_type=fhir -F "patient_name=Maria J. Gonzalez" -F dob=1980-03-14 -F request_id=REQ-2026-000123 -F sops=@cdc_sop.pdf -F sops=@general_sop.docx -F "service_note=Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026." -F candidates=@candidates.json
 ```
 
-The answer lists `inclusion` and `exclusion` rules with `candidate_ids`, plus `needs_review`,
+The answer gives `inclusion` and `exclusion` rows: document type, dates of service, and LOINC code and files
+(`fhir`) or tab name (`browser`). It also has the redacted text that was sent, plus `needs_review`,
 `unassigned_ids` and `conflicting_ids` for a person to look at. The patient name and DOB are removed
 before sending; the model gets the age instead of the DOB.
 

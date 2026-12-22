@@ -74,8 +74,8 @@ curl -H "X-API-Key: $KEY" http://127.0.0.1:8080/v1/run/files \
   --form-string 'response_schema={"type": "object", "properties": {"hba1c": {"type": "number"}}, "required": ["hba1c"]}'
 ```
 
-`phi`, `history` and `response_schema` are JSON strings in the form; `restore_phi` and `return_found_phi`
-are `true`/`false`.
+Only `model`, `system` and `user` are required. `phi`, `response_schema` and `history` are JSON strings in the
+form; `restore_phi`, `redact_system` and `return_found_phi` are `true`/`false`, off by default.
 
 ### Structured output over HTTP
 
