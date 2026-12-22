@@ -359,8 +359,8 @@ docker run -d --name model-router --env-file .env -e MODEL_ROUTER_API_HOST=0.0.0
 docker run -d --name inclusion-api --env-file .env -e INCLUSION_API_HOST=0.0.0.0 -p 127.0.0.1:8081:8081 --restart unless-stopped inclusion-api
 ```
 
-Or both at once: `docker compose up -d --build` (`docker-compose.yml`). On a VM with ports 1010 and 1011:
-`docker compose -f docker-compose.vm.yml up -d --build`.
+Or both at once: `docker compose up -d --build` (`docker-compose.yml`). For a Windows
+desktop or a Linux VM on ports 1010 and 1011, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 The images hold no secrets (endpoint, keys and passwords come from the environment), run as uid 10001
 and log to stdout. spaCy loads at start-up (about 1.5 s) before the port opens. Prices and redaction
