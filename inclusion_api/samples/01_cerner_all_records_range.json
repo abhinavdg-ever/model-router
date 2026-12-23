@@ -1,0 +1,27 @@
+{
+  "requestId": "S-001",
+  "chaseId": "CS-001",
+  "source": "ROI",
+  "ehr": "33333333",
+  "facility": {
+    "facilityId": "22222227",
+    "facilityName": "Copper Queen Community Hospital"
+  },
+  "patients": [
+    {
+      "patientRef": "P1",
+      "patientId": "MRN-P1",
+      "firstName": "TEST",
+      "lastName": "PATIENT ONE",
+      "dateOfBirth": "1958-05-18",
+      "memberId": "MBR-P1",
+      "datesOfService": [],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "All medical records from 1/1/2025 through 2026 YTD",
+  "dateRange": {
+    "from": "2025-01-01",
+    "to": "2026-12-09"
+  }
+}

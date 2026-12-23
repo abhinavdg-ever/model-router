@@ -1,0 +1,120 @@
+{
+  "kind": "request_types",
+  "ehr": "33333333",
+  "ehr_name": "Cerner",
+  "facility_id": null,
+  "facility_name": null,
+  "client": null,
+  "description": "Date-range matrix of the Cerner SOP: used when the service note and dateRange give no dates of service. Counted back from the date of request. Without a request type, default_years.",
+  "default_years": 5,
+  "items": [
+    {
+      "name": "Continued Care",
+      "billing_type": "Non-Billable",
+      "years": 2,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Transition of Care",
+      "billing_type": "Non-Billable",
+      "years": 2,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Health Insurance",
+      "billing_type": "Non-Billable",
+      "years": 2,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Patient/Individual",
+      "billing_type": "Non-Billable",
+      "years": null,
+      "dob_to_present": true,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "All Date",
+      "if_none_found": "All Available documents"
+    },
+    {
+      "name": "Others",
+      "billing_type": "Billable",
+      "years": 2,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Workers Compensation",
+      "billing_type": "Billable",
+      "years": 5,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Disability",
+      "billing_type": "Billable",
+      "years": 5,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Attorney",
+      "billing_type": "Billable",
+      "years": 5,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "Life Insurance",
+      "billing_type": "Billable",
+      "years": 5,
+      "dob_to_present": false,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "Order created date",
+      "if_none_found": "Extend the range"
+    },
+    {
+      "name": "HITECH",
+      "billing_type": "Billable",
+      "years": null,
+      "dob_to_present": true,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "All Date",
+      "if_none_found": "All Available documents"
+    },
+    {
+      "name": "Subpoena",
+      "billing_type": "Billable",
+      "years": null,
+      "dob_to_present": true,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "All Date",
+      "if_none_found": "All Available documents"
+    },
+    {
+      "name": "Government",
+      "billing_type": "Non-Billable",
+      "years": null,
+      "dob_to_present": true,
+      "latest": "Last 1 Specific Report for each Document",
+      "counted_from": "All Date",
+      "if_none_found": "All Available documents"
+    }
+  ]
+}

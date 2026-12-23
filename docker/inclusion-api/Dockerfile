@@ -9,6 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# antiword reads old Word .doc SOPs
+RUN apt-get update && apt-get install -y --no-install-recommends antiword && rm -rf /var/lib/apt/lists/*
+
 COPY model_router/requirements.txt model_router/requirements.txt
 COPY router_api/requirements.txt router_api/requirements.txt
 COPY inclusion_api/requirements.txt inclusion_api/requirements.txt

@@ -5,7 +5,7 @@
   "facility_id": null,
   "facility_name": null,
   "client": null,
-  "description": "Dictionary of 108 Cerner FHIR DocumentReference types observed in UAT pulls, grouped by clinical category with LOINC codes and SOP exclusion flags.",
+  "description": "Cerner document types, grouped: 29 types, each with the Cerner titles it covers as subtypes and their LOINC codes. include false: excluded by the SOP.",
   "items": [
     {
       "name": "History and Physical",
@@ -14,24 +14,11 @@
       "loinc": [
         "34117-2"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Preadmission History & Assessment - Text",
-      "category": "History & Physical",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Perioperative Preadmission Assmt - Text",
-      "category": "History & Physical",
-      "include": true,
-      "loinc": [],
+      "subtypes": [
+        "History and Physical",
+        "Preadmission History & Assessment",
+        "Perioperative Preadmission Assessment"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
@@ -41,180 +28,83 @@
       "category": "Discharge & Summaries",
       "include": true,
       "loinc": [
-        "18842-5"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Nursing Discharge Summary - Text",
-      "category": "Discharge & Summaries",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Patient Summary",
-      "category": "Discharge & Summaries",
-      "include": true,
-      "loinc": [
-        "59258-4"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Ambulatory Patient Summary",
-      "category": "Discharge & Summaries",
-      "include": true,
-      "loinc": [
-        "96345-4"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Transfer Note",
-      "category": "Discharge & Summaries",
-      "include": true,
-      "loinc": [
+        "18842-5",
+        "59258-4",
+        "96345-4",
         "18761-7"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Note - Physician",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [
-        "28568-4"
+      "subtypes": [
+        "Discharge Summary",
+        "Nursing Discharge Summary",
+        "ED Patient Summary",
+        "Ambulatory Patient Summary",
+        "Transfer Note"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "ED Note - Provider",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Triage - Adult - Text",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Triage Note",
+      "name": "Emergency Department Note",
       "category": "Emergency Department",
       "include": true,
       "loinc": [
-        "54094-8"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Intake - Adult - Text",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Assistance Summary - Text",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "ED Pre-Arrival Note",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [
+        "28568-4",
+        "54094-8",
         "80110-0"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Trauma Note",
-      "category": "Emergency Department",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Cardiology Consultation",
-      "category": "Consultations",
-      "include": true,
-      "loinc": [
-        "34099-2"
+      "subtypes": [
+        "ED Note - Physician",
+        "ED Note - Provider",
+        "ED Triage - Adult",
+        "Triage Note",
+        "ED Intake - Adult",
+        "ED Assistance Summary",
+        "ED Pre-Arrival Note",
+        "Trauma Note"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Urology Consultation",
+      "name": "Consultation Note",
       "category": "Consultations",
       "include": true,
       "loinc": [
+        "34099-2",
         "34851-6"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Consultation/Specialist Note",
-      "category": "Consultations",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Operative Report",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [
-        "11504-8"
+      "subtypes": [
+        "Cardiology Consultation",
+        "Urology Consultation",
+        "Consultation/Specialist Note"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Colonoscopy",
+      "name": "Operative and Procedure Report",
       "category": "Operative, Procedure & Anesthesia",
       "include": true,
       "loinc": [
-        "18746-8"
+        "11504-8",
+        "18746-8",
+        "78446-2",
+        "72170-4"
+      ],
+      "subtypes": [
+        "Operative Report",
+        "Colonoscopy",
+        "Preoperative Record",
+        "Intraoperative Record",
+        "PACU Record",
+        "Postoperative Record",
+        "Special Procedures PreOp Record",
+        "Special Procedures IntraOp Record",
+        "Special Procedures PACU Record",
+        "Photograph"
       ],
       "description": null,
       "reason": null,
@@ -227,92 +117,22 @@
       "loinc": [
         "34750-0"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH Preoperative Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH Intraoperative Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH PACU Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [
-        "78446-2"
+      "subtypes": [
+        "Anesthesia Note"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "CQCH Postoperative Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH Special Procedures PreOp Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH Special Procedures IntraOp Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CQCH Special Procedures PACU Record",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Photograph",
-      "category": "Operative, Procedure & Anesthesia",
-      "include": true,
-      "loinc": [
-        "72170-4"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Electrocardiogram-EKG",
+      "name": "Electrocardiogram (EKG)",
       "category": "Cardiac Testing",
       "include": true,
       "loinc": [
         "11524-6"
+      ],
+      "subtypes": [
+        "Electrocardiogram (EKG)"
       ],
       "description": null,
       "reason": null,
@@ -325,244 +145,145 @@
       "loinc": [
         "42148-7"
       ],
+      "subtypes": [
+        "Echocardiogram"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Other Cardiology Procedures",
+      "name": "Other Cardiology Procedure",
       "category": "Cardiac Testing",
       "include": true,
       "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CT Abdomen/Pelvis w/o Contrast",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "36952-0"
+      "subtypes": [
+        "Other Cardiology Procedures"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "CT Abdomen/Pelvis w/ Contrast",
+      "name": "CT Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
-        "36813-4"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CT Head or Brain w/o Contrast",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "30799-1"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CT Angiography Head/Neck w/ Contrast",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "37498-3"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CT Maxillofacial w/o Contrast",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "30802-3"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "CT Spine Cervical w/o Contrast",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
+        "36952-0",
+        "36813-4",
+        "30799-1",
+        "37498-3",
+        "30802-3",
         "30592-0"
       ],
+      "subtypes": [
+        "CT Abdomen/Pelvis w/o Contrast",
+        "CT Abdomen/Pelvis w/ Contrast",
+        "CT Head or Brain w/o Contrast",
+        "CT Angiography Head/Neck w/ Contrast",
+        "CT Maxillofacial w/o Contrast",
+        "CT Spine Cervical w/o Contrast"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "MRI LE Joint w/o Contrast Left",
+      "name": "MRI Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
         "36498-4"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "US Transvaginal",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "24677-7"
+      "subtypes": [
+        "MRI Lower Extremity Joint w/o Contrast Left"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "US Breast Left Limited",
+      "name": "Ultrasound Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
-        "26288-1"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "US Renal",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "38036-0"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "US Thyroid",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
+        "24677-7",
+        "26288-1",
+        "38036-0",
         "25010-0"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "XR Foot Complete Left",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "26128-9"
+      "subtypes": [
+        "Ultrasound Transvaginal",
+        "Ultrasound Breast Left Limited",
+        "Ultrasound Renal",
+        "Ultrasound Thyroid"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "XR Knee Standing AP Bilateral",
+      "name": "X-Ray Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
-        "26358-2"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "XR Knee Complete Right",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "37758-0"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "XR Sternoclavicular Joint(s)",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "37323-3"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "XR Hand Complete Left",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "36630-2"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "XR Fluoroscopy Up to 1 Hour",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
+        "26128-9",
+        "26358-2",
+        "37758-0",
+        "37323-3",
+        "36630-2",
         "42703-9"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "MA Mammogram Routine Screening Bilat.",
-      "category": "Radiology & Imaging",
-      "include": true,
-      "loinc": [
-        "26175-0"
+      "subtypes": [
+        "X-Ray Foot Complete Left",
+        "X-Ray Knee Standing AP Bilateral",
+        "X-Ray Knee Complete Right",
+        "X-Ray Sternoclavicular Joint(s)",
+        "X-Ray Hand Complete Left",
+        "X-Ray Fluoroscopy Up to 1 Hour"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "MA Mammogram Diagnostic Left.",
+      "name": "Mammogram Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
+        "26175-0",
         "26347-5"
       ],
+      "subtypes": [
+        "Mammogram Routine Screening Bilateral",
+        "Mammogram Diagnostic Left"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "BD Bone Density DEXA Study",
+      "name": "Bone Density Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [
         "38268-9"
       ],
+      "subtypes": [
+        "Bone Density DEXA Study"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Rad - Other Radiology Report",
+      "name": "Other Radiology Report",
       "category": "Radiology & Imaging",
       "include": true,
       "loinc": [],
+      "subtypes": [
+        "Other Radiology Report"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
@@ -574,69 +295,27 @@
       "loinc": [
         "11526-1"
       ],
+      "subtypes": [
+        "Pathology Report",
+        "Other Pathology Report",
+        "Pap Smear"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Lab - Other Pathology Report",
+      "name": "Lab Results",
       "category": "Laboratory & Pathology",
       "include": true,
       "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Lab - Reference Lab Results",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Lab - Pap Smear",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Urine Culture",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Blood Culture",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Rapid Strep Confirmation",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Name of Test",
-      "category": "Laboratory & Pathology",
-      "include": true,
-      "loinc": [],
+      "subtypes": [
+        "Reference Lab Results",
+        "Urine Culture",
+        "Blood Culture",
+        "Rapid Strep Confirmation",
+        "Unnamed Lab Test"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
@@ -646,80 +325,34 @@
       "category": "Office, Clinic & Progress Notes",
       "include": true,
       "loinc": [
-        "34108-1"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Surgery Office/Clinic Note",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [
+        "34108-1",
         "75493-7"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Progress Note-Physician",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Progress Note - Nurse",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [
-        "28623-7"
+      "subtypes": [
+        "Office/Clinic Note",
+        "Surgery Office/Clinic Note"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Diabetes Note",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Dietary Note",
+      "name": "Progress Note",
       "category": "Office, Clinic & Progress Notes",
       "include": true,
       "loinc": [
-        "34801-1"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Care Management Note",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [
-        "91983-7"
-      ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Durable Medical Equipment Note",
-      "category": "Office, Clinic & Progress Notes",
-      "include": true,
-      "loinc": [
+        "28623-7",
+        "34801-1",
+        "91983-7",
         "88363-7"
+      ],
+      "subtypes": [
+        "Progress Note - Physician",
+        "Progress Note - Nurse",
+        "Diabetes Note",
+        "Dietary Note",
+        "Care Management Note",
+        "Durable Medical Equipment Note"
       ],
       "description": null,
       "reason": null,
@@ -732,71 +365,29 @@
       "loinc": [
         "28579-1"
       ],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Outpatient PT Evaluation - Text",
-      "category": "Physical Therapy & Rehab",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Outpatient PT Daily Note - Text",
-      "category": "Physical Therapy & Rehab",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Outpatient PT Progress or Discharge-Text",
-      "category": "Physical Therapy & Rehab",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "PT OP No Show/Cancel - Text",
-      "category": "Physical Therapy & Rehab",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Medication Management",
-      "category": "Medications & Immunizations",
-      "include": true,
-      "loinc": [
-        "70006-2"
+      "subtypes": [
+        "Physical Therapy Note",
+        "Outpatient PT Evaluation",
+        "Outpatient PT Daily Note",
+        "Outpatient PT Progress or Discharge",
+        "Outpatient PT No Show/Cancel"
       ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "General Medication Administration - Text",
+      "name": "Medication Record",
       "category": "Medications & Immunizations",
       "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Med Admin Pain Assessment - Text",
-      "category": "Medications & Immunizations",
-      "include": true,
-      "loinc": [],
+      "loinc": [
+        "70006-2"
+      ],
+      "subtypes": [
+        "Medication Management",
+        "General Medication Administration",
+        "Medication Administration Pain Assessment"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
@@ -808,250 +399,102 @@
       "loinc": [
         "82593-5"
       ],
+      "subtypes": [
+        "Immunization Record",
+        "COVID-19 Vaccine Record"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "COVID-19 Vaccine Record",
-      "category": "Medications & Immunizations",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Coding Summary",
+      "name": "Billing and Coding",
       "category": "Billing & Coding",
       "include": true,
       "loinc": [
         "51851-4"
       ],
+      "subtypes": [
+        "Coding Summary",
+        "Respiratory Therapy Charges"
+      ],
       "description": null,
       "reason": null,
       "instructions": null
     },
     {
-      "name": "Respiratory Therapy Charges - Text",
-      "category": "Billing & Coding",
-      "include": true,
-      "loinc": [],
-      "description": null,
-      "reason": null,
-      "instructions": null
-    },
-    {
-      "name": "Phone Message/Call",
-      "category": "SOP Excluded - Messages & Correspondence",
+      "name": "Messages and Correspondence",
+      "category": "SOP Excluded",
       "include": false,
       "loinc": [
-        "34748-4"
-      ],
-      "description": null,
-      "reason": "Messages",
-      "instructions": null
-    },
-    {
-      "name": "Reminder Messages",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Messages",
-      "instructions": null
-    },
-    {
-      "name": "Communication Book - Text",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Messages",
-      "instructions": null
-    },
-    {
-      "name": "General Correspondence",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Correspondence",
-      "instructions": null
-    },
-    {
-      "name": "Patient Letter",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [
-        "51852-2"
-      ],
-      "description": null,
-      "reason": "Correspondence",
-      "instructions": null
-    },
-    {
-      "name": "Referral Letter",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [
+        "34748-4",
+        "51852-2",
         "57133-1"
       ],
-      "description": null,
-      "reason": "Correspondence/Referral",
-      "instructions": null
-    },
-    {
-      "name": "Referral Note",
-      "category": "SOP Excluded - Messages & Correspondence",
-      "include": false,
-      "loinc": [
-        "57133-1"
+      "subtypes": [
+        "Phone Message/Call",
+        "Reminder Messages",
+        "Communication Book",
+        "General Correspondence",
+        "Patient Letter",
+        "Referral Letter",
+        "Referral Note"
       ],
       "description": null,
-      "reason": "Correspondence/Referral",
+      "reason": "Messages; Correspondence; Correspondence/Referral",
       "instructions": null
     },
     {
-      "name": "Provider Orders",
-      "category": "SOP Excluded - Orders & Requests",
+      "name": "Orders and Requests",
+      "category": "SOP Excluded",
       "include": false,
       "loinc": [
         "46209-3"
       ],
-      "description": null,
-      "reason": "Orders",
-      "instructions": null
-    },
-    {
-      "name": "Consult Request",
-      "category": "SOP Excluded - Orders & Requests",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Orders/Requests",
-      "instructions": null
-    },
-    {
-      "name": "Consent Forms",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [
-        "59284-0"
+      "subtypes": [
+        "Provider Orders",
+        "Consult Request"
       ],
       "description": null,
-      "reason": "Consent Forms",
+      "reason": "Orders; Orders/Requests",
       "instructions": null
     },
     {
-      "name": "Conditions of Admission (Patient)",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Agreements/Forms",
-      "instructions": null
-    },
-    {
-      "name": "Patient Discharge Instructions Signature",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Forms/Signatures",
-      "instructions": null
-    },
-    {
-      "name": "Release of Information",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
+      "name": "Consents, Authorizations and Forms",
+      "category": "SOP Excluded",
       "include": false,
       "loinc": [
+        "59284-0",
         "64292-6"
       ],
-      "description": null,
-      "reason": "Authorization/HIPAA",
-      "instructions": null
-    },
-    {
-      "name": "Preauthorization Form - Text",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Authorization Documents",
-      "instructions": null
-    },
-    {
-      "name": "Billing Authorizations",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Authorization Documents",
-      "instructions": null
-    },
-    {
-      "name": "Comprehensive Intake Form - Text",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Forms",
-      "instructions": null
-    },
-    {
-      "name": "Ambulatory Quick Intake - Text",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Forms",
-      "instructions": null
-    },
-    {
-      "name": "Preprocedure Checklist - Text",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Forms",
-      "instructions": null
-    },
-    {
-      "name": "Perioperative Preprocedure Chklist -Text",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Forms",
-      "instructions": null
-    },
-    {
-      "name": "Miscellaneous",
-      "category": "SOP Excluded - Consents, Authorizations & Forms",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "MISC (Restricted Page)",
-      "instructions": null
-    },
-    {
-      "name": "ED Patient Education Note",
-      "category": "SOP Excluded - Patient Education",
-      "include": false,
-      "loinc": [
-        "78273-0"
+      "subtypes": [
+        "Consent Forms",
+        "Conditions of Admission (Patient)",
+        "Patient Discharge Instructions Signature",
+        "Release of Information",
+        "Preauthorization Form",
+        "Billing Authorizations",
+        "Comprehensive Intake Form",
+        "Ambulatory Quick Intake",
+        "Preprocedure Checklist",
+        "Perioperative Preprocedure Checklist",
+        "Miscellaneous"
       ],
       "description": null,
-      "reason": "Patient Education",
+      "reason": "Consent Forms; Agreements/Forms; Forms/Signatures; Authorization/HIPAA; Authorization Documents; Forms; MISC (Restricted Page)",
       "instructions": null
     },
     {
-      "name": "Patient Handout",
-      "category": "SOP Excluded - Patient Education",
+      "name": "Patient Education",
+      "category": "SOP Excluded",
       "include": false,
       "loinc": [
+        "78273-0",
         "34895-3"
+      ],
+      "subtypes": [
+        "ED Patient Education Note",
+        "Patient Handout"
       ],
       "description": null,
       "reason": "Patient Education",
@@ -1059,40 +502,19 @@
     },
     {
       "name": "Outside Records",
-      "category": "SOP Excluded - Outside & Patient-Provided Records",
+      "category": "SOP Excluded",
       "include": false,
       "loinc": [
         "11503-0"
       ],
+      "subtypes": [
+        "Outside Records",
+        "Outside Lab and Pathology Results",
+        "Outside Administrative Record",
+        "Patient Provided Health Data"
+      ],
       "description": null,
-      "reason": "Outside Records",
-      "instructions": null
-    },
-    {
-      "name": "Outside Lab and Pathology Results",
-      "category": "SOP Excluded - Outside & Patient-Provided Records",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Outside Records",
-      "instructions": null
-    },
-    {
-      "name": "Outside Administrative Record",
-      "category": "SOP Excluded - Outside & Patient-Provided Records",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Outside Records",
-      "instructions": null
-    },
-    {
-      "name": "Patient Provided Health Data",
-      "category": "SOP Excluded - Outside & Patient-Provided Records",
-      "include": false,
-      "loinc": [],
-      "description": null,
-      "reason": "Outside/Patient-Provided",
+      "reason": "Outside Records; Outside/Patient-Provided",
       "instructions": null
     }
   ]

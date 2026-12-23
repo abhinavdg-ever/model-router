@@ -1,0 +1,23 @@
+{
+  "requestId": "S-005",
+  "chaseId": "CS-005",
+  "source": "ROI",
+  "ehr": "666666666",
+  "facility": {
+    "facilityId": "22222222",
+    "facilityName": "Preferred Primary Care"
+  },
+  "patients": [
+    {
+      "patientRef": "P5",
+      "patientId": "MRN-P5",
+      "firstName": "TEST",
+      "lastName": "PATIENT FIVE",
+      "dateOfBirth": "1949-04-09",
+      "memberId": "MBR-P5",
+      "datesOfService": [],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "All medical records for calendar year 2026."
+}

@@ -12,15 +12,28 @@
       "category": "Visit notes",
       "include": true,
       "loinc": [],
+      "subtypes": [
+        "Progress Note",
+        "Provider Note",
+        "ED",
+        "Guia Note",
+        "MA Note",
+        "Dietitian Note",
+        "Pharmacy Note",
+        "Nurse Note",
+        "Physical Therapy Assistant",
+        "MH Therapy Note"
+      ],
       "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
       "reason": null,
-      "instructions": "Take notes with the word Visit: Progress Note, Provider Note, ED, Guia Note, MA Note, Dietitian Note, Pharmacy Note, Nurse Note, Physical Therapy Assistant, MH Therapy Note. Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
+      "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
     },
     {
       "name": "Imaging Reports",
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Imaging Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
@@ -30,6 +43,7 @@
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Cardiac Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
@@ -39,6 +53,7 @@
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Pulmonary Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
@@ -48,6 +63,7 @@
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Consult Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
@@ -57,6 +73,7 @@
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Procedure Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."
@@ -66,6 +83,7 @@
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Hospital Reports",
       "reason": null,
       "instructions": "Leave out titles with: Consent, Form, Order, Authorization, Insurance, Message, EKG, Electrocardiogram, Financial, Education, Referral, Request, Instruction."

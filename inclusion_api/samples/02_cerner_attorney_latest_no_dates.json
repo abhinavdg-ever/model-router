@@ -1,0 +1,25 @@
+{
+  "requestId": "S-002",
+  "chaseId": "CS-002",
+  "source": "ROI",
+  "ehr": "33333333",
+  "facility": {
+    "facilityId": "22222227",
+    "facilityName": "Copper Queen Community Hospital"
+  },
+  "patients": [
+    {
+      "patientRef": "P2",
+      "patientId": "MRN-P2",
+      "firstName": "TEST",
+      "lastName": "PATIENT TWO",
+      "dateOfBirth": "1971-02-03",
+      "memberId": "MBR-P2",
+      "datesOfService": [],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "Please send the most recent EKG and the last discharge summary.",
+  "roiRequestType": "Attorney",
+  "requestDate": "2026-12-01"
+}

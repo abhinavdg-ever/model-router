@@ -1,6 +1,8 @@
 """Request, model answer and response."""
 from __future__ import annotations
 
+from datetime import date
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -61,6 +63,11 @@ class InclusionRequest(BaseModel):
     dob: str | None = Field(default=None, min_length=1, description=(
         "Optional; needed for SOP age rules. YYYY-MM-DD or MM/DD/YYYY. Never sent: the model gets the age instead (90 or older above 89)"))
     service_note: str = Field(description="What is being asked for. Redacted before the model sees it")
+    roi_request_type: str | None = Field(default=None, examples=["Attorney"], description=(
+        "ROI request type (Continued Care, Attorney, Subpoena, ...). For FHIR without dates of service, the EHR's "
+        "request_types.json gives the date range for it"))
+    request_date: date | None = Field(default=None, description=(
+        "Date of request (order created date), YYYY-MM-DD: that date range counts back from it. Default today"))
     ehr: str | None = Field(default=None, examples=["cerner"], description=(
         "The EHR the records come from, by name (cerner, athena, elation) or EMR ID (33333333): the SOPs in sops/general/ "
         "and sops/<ehr>/ are applied, before any given in sops"))
@@ -207,7 +214,9 @@ class RetrievalDocument(BaseModel):
     document_type: str
     loinc_codes: list[str] = Field(default=[], description="FHIR: the LOINC codes to search; empty for browser")
     tabs: list[str] = Field(default=[], description="Browser: the tabs to open; empty for FHIR")
+    subtypes: list[str] = Field(default=[], description="The specific titles to search for and attach, from the SOP folder")
     special_instructions: str | None = Field(default=None, description="e.g. 'Most recent 1 only'")
+    instructions: str | None = Field(default=None, description="Standing instructions for this type or tab, from the SOP folder")
     dos_from: str | None = None
     dos_to: str | None = None
     dos_specific_dates: list[str] = Field(default=[], description="Separate dates of service, instead of a range")
@@ -221,7 +230,13 @@ class InclusionResponse(BaseModel):
     dos_list: list[str] | None = Field(default=None, description="Or as separate dates")
     dos_source: DosSource = Field(default="none", description=(
         "service_note: dates in the note. request_type: years configured for this request type. sop: an SOP rule"))
+    dos_rule: str | None = Field(default=None, description=(
+        "The rule the dates came from when the request gave none, e.g. the request-type matrix row, with what to "
+        "do when nothing is found in the range"))
     summary: Summary = Field(default=Summary(), description="The answer in short: names only")
+    sop_documents: list[str] = Field(default=[], description=(
+        "The SOP documents this answer rests on: the SOP files applied and the master files used, e.g. "
+        "33333333/generic_sop.md, 33333333/document_types.json"))
     documents: list[RetrievalDocument] = Field(default=[], description=(
         "What to retrieve, one entry per document type: LOINC codes (FHIR) or tabs (browser), special "
         "instructions and dates. inclusion and exclusion hold the detail and the reasons"))

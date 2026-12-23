@@ -1,0 +1,27 @@
+{
+  "requestId": "S-004",
+  "chaseId": "CS-004",
+  "source": "ROI",
+  "ehr": "33333333",
+  "facility": {
+    "facilityId": "22222227",
+    "facilityName": "Copper Queen Community Hospital"
+  },
+  "patients": [
+    {
+      "patientRef": "P4",
+      "patientId": "MRN-P4",
+      "firstName": "TEST",
+      "lastName": "PATIENT FOUR",
+      "dateOfBirth": "1962-11-30",
+      "memberId": "MBR-P4",
+      "datesOfService": [
+        "2026-03-14",
+        "2026-09-02"
+      ],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "HEDIS CBP: office visits with a blood pressure reading on the dates of service listed.",
+  "roiRequestType": "Health Insurance"
+}

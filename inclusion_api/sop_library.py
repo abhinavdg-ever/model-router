@@ -6,7 +6,8 @@
     sops/33333333/facilities/22222227/     hospital or facility 22222227 on that EHR (optional)
     sops/33333333/facilities/22222227/clients/client-a/   client "Client A" at that facility (optional)
 
-Drop SOP files in: .md, .txt, .pdf or .docx. The SOPs apply from the general to the specific: general, EHR,
+Drop SOP files in: .md, .txt, .pdf, .docx, .doc or .json (an SOP exported from a database: {"title",
+"content"}, a list of them, or any JSON). Setting and master files are not SOPs. The SOPs apply from the general to the specific: general, EHR,
 facility, client, each folder's files in name order; a later SOP wins where they differ. A new folder is a new
 EHR, facility or client. A client folder is the client ID, or the client name in lower case with dashes.
 README files are not SOPs. Files are read on each request, so an added or edited SOP applies without a restart.
@@ -19,18 +20,24 @@ most specific one is used):
 
     {"kind": "document_types" | "tabs", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
      "facility_name": null, "client": null, "description": "...",
-     "items": [{"name", "category", "include", "loinc", "description", "reason", "instructions"}]}
+     "items": [{"name", "category", "include", "loinc", "subtypes", "description", "reason", "instructions"}]}
+
+subtypes are the specific titles a type covers (Cerner's "ED Triage - Adult" under "Emergency Department Note"):
+the model matches by them, and the answer returns them so a robot knows what to search for.
 
 Without a document or tab list in the request, the answer uses the names (and for FHIR the LOINC codes) of the
 included items; the others are excluded without the model, with their reason.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -44,9 +51,13 @@ CLIENTS = "clients"
 ALIASES = "aliases.txt"
 MASTER = "document_types.json"
 TAB_MASTER = "tabs.json"
+REQUEST_TYPES_FILE = "request_types.json"
 REQUEST_TYPE = "request_type.txt"
 REQUEST_TYPES = ("fhir", "browser")
-SUFFIXES = (".md", ".txt", ".pdf", ".docx")
+# setting and master files of a folder: never sent as SOPs
+SETTINGS = {ALIASES, REQUEST_TYPE, MASTER, TAB_MASTER, REQUEST_TYPES_FILE}
+SUFFIXES = (".md", ".txt", ".pdf", ".docx", ".doc", ".json")
+DOC_READERS = (("antiword", []), ("textutil", ["-convert", "txt", "-stdout"]))   # old Word: Linux, then macOS
 FOLDER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 MAX_BYTES = 10 * 1024 * 1024
 
@@ -71,6 +82,7 @@ class MasterItem(BaseModel):
     category: str = ""
     include: bool = True
     loinc: list[str] = []
+    subtypes: list[str] = []
     description: str | None = None
     reason: str | None = None
     instructions: str | None = None
@@ -89,6 +101,37 @@ class MasterFile(BaseModel):
     items: list[MasterItem]
 
 
+class RequestTypeRow(BaseModel):
+    """One row of request_types.json: the date range for an ROI request type."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    billing_type: str | None = None
+    years: int | None = None
+    dob_to_present: bool = False
+    latest: str | None = None
+    counted_from: str | None = None
+    if_none_found: str | None = None
+
+
+class RequestTypes(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["request_types"]
+    ehr: str | None = None
+    ehr_name: str | None = None
+    facility_id: str | None = None
+    facility_name: str | None = None
+    client: str | None = None
+    description: str | None = None
+    default_years: int = 5
+    items: list[RequestTypeRow]
+
+    def row(self, name: str | None) -> RequestTypeRow | None:
+        wanted = (name or "").strip().lower()
+        return next((r for r in self.items if r.name.lower() == wanted), None) if wanted else None
+
+
 class MasterType(BaseModel):
     """One document type or tab of a master, as the decision uses it."""
     document_type: str
@@ -98,6 +141,7 @@ class MasterType(BaseModel):
     category: str = ""
     description: str | None = None
     instructions: str | None = None
+    subtypes: list[str] = []
     source: str = ""
     is_tab: bool = False
 
@@ -141,18 +185,44 @@ def _files(folder: Path) -> list[Path]:
         return []
     return sorted(p for p in folder.iterdir()
                   if p.is_file() and p.suffix.lower() in SUFFIXES and not p.name.startswith((".", "~"))
-                  and not p.stem.lower().startswith("readme"))
+                  and p.name.lower() not in SETTINGS and not p.stem.lower().startswith("readme"))
 
 
-def _doc(root: Path, path: Path) -> Doc:
+def _doc_text(path: Path, name: str) -> str:
+    for tool, args in DOC_READERS:
+        exe = shutil.which(tool)
+        if exe is None:
+            continue
+        done = subprocess.run([exe, *args, str(path)], capture_output=True, timeout=60, check=False)
+        text = done.stdout.decode("utf-8", errors="replace").strip()
+        if done.returncode == 0 and text:
+            return text
+    raise SopError(f"SOP file {name}: cannot read old Word .doc here; save it as .docx or PDF")
+
+
+def _json_docs(name: str, text: str) -> list[Doc]:
+    """A JSON SOP, e.g. exported from a database: {"title", "content"}, a list of them, or any JSON as text."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise SopError(f"SOP file {name}: not valid JSON") from None
+    entries = data if isinstance(data, list) else [data]
+    if all(isinstance(e, dict) and isinstance(e.get("content"), str) for e in entries) and entries:
+        return [Doc(title=f"{name}: {e.get('title') or i}", content=e["content"]) for i, e in enumerate(entries, 1)]
+    return [Doc(title=name, content=json.dumps(data, indent=2, ensure_ascii=False))]
+
+
+def _docs(root: Path, path: Path) -> list[Doc]:
     name = path.relative_to(root).as_posix()
     if path.stat().st_size > MAX_BYTES:
         raise SopError(f"SOP file {name} is larger than {MAX_BYTES // (1024 * 1024)} MB")
+    if path.suffix.lower() == ".doc":
+        return [Doc(title=name, content=_doc_text(path, name))]
     try:
         text = extract_text(path.read_bytes(), path.name)
     except FileError as e:
         raise SopError(f"SOP file {name}: {e.detail}") from None
-    return Doc(title=name, content=text)
+    return _json_docs(name, text) if path.suffix.lower() == ".json" else [Doc(title=name, content=text)]
 
 
 def folder_name(value: str | None) -> str | None:
@@ -179,7 +249,7 @@ def library_sops(ehr: str, facility_id: str | None = None, client: str | None = 
     """The general SOPs, the EHR's, the facility's, then the client's at that facility, where there are folders."""
     root = sop_dir()
     levels = [root / GENERAL, *_levels(ehr, facility_id, client)]
-    return [_doc(root, p) for level in levels for p in _files(level)]
+    return [doc for level in levels for p in _files(level) for doc in _docs(root, p)]
 
 
 def _most_specific(ehr: str, facility_id: str | None, client: str | None, name: str) -> Path | None:
@@ -211,9 +281,28 @@ def _master(path: Path | None, kind: str) -> list[MasterType]:
     if master.kind != kind:
         raise SopError(f"{source}: kind should be {kind}")
     return [MasterType(document_type=i.name.strip(), loinc=i.loinc, sop_excluded=not i.include, reason=i.reason,
-                       category=i.category, description=i.description, instructions=i.instructions, source=source,
+                       category=i.category, description=i.description, instructions=i.instructions, subtypes=i.subtypes,
+                       source=source,
                        is_tab=kind == "tabs")
             for i in master.items]
+
+
+def most_specific_source(req: Any, name: str) -> str | None:
+    """The SOP-folder path of the most specific file of that name for the request, e.g. its request_types.json."""
+    path = _most_specific(req.ehr, req.facility_id, req.client, name)
+    return path.relative_to(sop_dir()).as_posix() if path else None
+
+
+def request_types(ehr: str, facility_id: str | None = None, client: str | None = None) -> RequestTypes | None:
+    """The most specific request_types.json: the date-range matrix by ROI request type."""
+    path = _most_specific(ehr, facility_id, client, REQUEST_TYPES_FILE)
+    if path is None:
+        return None
+    try:
+        return RequestTypes.model_validate_json(path.read_text(encoding="utf-8"))
+    except (ValueError, ValidationError):
+        source = path.relative_to(sop_dir()).as_posix()
+        raise SopError(f"{source}: expected {{\"kind\": \"request_types\", \"items\": [{{\"name\", \"years\", ...}}]}}") from None
 
 
 def tab_master(ehr: str, facility_id: str | None = None, client: str | None = None) -> list[MasterType]:

@@ -1,0 +1,25 @@
+{
+  "requestId": "S-003",
+  "chaseId": "CS-003",
+  "source": "ROI",
+  "ehr": "33333333",
+  "facility": {
+    "facilityId": "22222227",
+    "facilityName": "Copper Queen Community Hospital"
+  },
+  "patients": [
+    {
+      "patientRef": "P3",
+      "patientId": "MRN-P3",
+      "firstName": "TEST",
+      "lastName": "PATIENT THREE",
+      "dateOfBirth": "1980-07-21",
+      "memberId": "MBR-P3",
+      "datesOfService": [],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "Any and all records.",
+  "roiRequestType": "Subpoena",
+  "requestDate": "2026-12-01"
+}

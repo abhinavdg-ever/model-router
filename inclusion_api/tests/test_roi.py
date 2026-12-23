@@ -30,7 +30,7 @@ def client(azure):
 
 
 def ekg(dates=(), **extra):
-    return {**rule("Electrocardiogram-EKG", [], codes=("99999-9",)), "dos_from": None, "dos_to": None,
+    return {**rule("Electrocardiogram (EKG)", [], codes=("99999-9",)), "dos_from": None, "dos_to": None,
             "dos_dates": list(dates), "special_instructions": "Most recent 1 only", **extra}
 
 
@@ -75,7 +75,7 @@ def test_browser_rows_carry_tab_names(client, azure):
     azure.answer = decision(inclusion=[ekg(candidates=["T2"])])
     body = {**EXAMPLE, "requestType": "browser", "ehr": "elation", "tabs": ["Lab Results", "Cardiology"]}
     row = client.post(ROUTE, headers=H, json=body).json()["patients"][0]["inclusion"][0]
-    assert row["tabName"] == "Cardiology" and row["documentType"] == "Electrocardiogram-EKG" and row["loinc"] is None
+    assert row["tabName"] == "Cardiology" and row["documentType"] == "Electrocardiogram (EKG)" and row["loinc"] is None
     assert "general/retrieval-rules.md" in json.dumps(azure.bodies[0])
 
 
@@ -108,11 +108,13 @@ def test_ehr_on_the_plain_request(client, azure):
 def test_the_master_names_the_types_and_excludes_without_the_model(client, azure):
     patient = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]
     sent = json.dumps(azure.bodies[0])
-    assert "ED Note - Physician" in sent and "Consent Forms" not in sent   # excluded types never reach the model
-    consent = next(r for r in patient["exclusion"] if r["documentType"] == "Consent Forms")
-    assert consent["reason"] == "Excluded by SOP: Consent Forms" and consent["loinc"]["code"] == "59284-0"
+    # excluded types never reach the model; included ones go with the titles they cover
+    assert "Emergency Department Note | covers: ED Note - Physician, ED Note - Provider" in sent
+    assert "Consents, Authorizations and Forms" not in sent
+    consent = next(r for r in patient["exclusion"] if r["documentType"] == "Consents, Authorizations and Forms")
+    assert consent["reason"].startswith("Excluded by SOP: Consent Forms") and consent["loinc"]["code"] == "59284-0"
     assert consent["sopReference"] == "33333333/document_types.json"
-    assert "Referral Note" in patient["summary"]["excluded"] and len(patient["summary"]["excluded"]) == 26
+    assert "Messages and Correspondence" in patient["summary"]["excluded"] and len(patient["summary"]["excluded"]) == 5
 
 
 def test_emr_id_facility_and_the_sop_matrix_terms(client, azure):
@@ -132,21 +134,22 @@ def test_a_facility_without_a_folder_gets_the_ehr_sops_only(client, azure):
 
 
 def test_one_rule_over_many_master_types_gives_a_row_each(client, azure):
-    azure.answer = decision(inclusion=[{**rule("All clinical documents", []), "type_labels": ["P1", "P4", "P9"]}])
+    azure.answer = decision(inclusion=[{**rule("All clinical documents", []), "type_labels": ["P1", "P2", "P3"]}])
     patient = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]
-    assert [r["documentType"] for r in patient["inclusion"]] == [
-        "History and Physical", "Discharge Summary", "ED Note - Physician"]
-    assert "History and Physical" not in patient["unassignedIds"] and "Trauma Note" in patient["unassignedIds"]
+    # a FHIR row per LOINC code, so a type with several codes has several rows
+    assert list(dict.fromkeys(r["documentType"] for r in patient["inclusion"])) == [
+        "History and Physical", "Discharge Summary", "Emergency Department Note"]
+    assert "History and Physical" not in patient["unassignedIds"] and "Anesthesia Note" in patient["unassignedIds"]
 
 
 def test_other_types_covers_every_master_type_no_rule_names(client, azure):
     azure.answer = {**decision(inclusion=[ekg()]), "other_types": "include", "other_types_reason": "All records"}
-    azure.answer["rules"][0]["type_labels"] = ["P31"]   # Electrocardiogram-EKG in the Cerner master
+    azure.answer["rules"][0]["type_labels"] = ["P7"]   # Electrocardiogram (EKG) in the Cerner master
     patient = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]
     rows = {r["documentType"]: r for r in patient["inclusion"]}
-    assert len(rows) == 82 and patient["unassignedIds"] == []
-    assert rows["Electrocardiogram-EKG"]["specialInstructions"] == "Most recent 1 only"
-    assert rows["Trauma Note"]["reason"] == "All records" and rows["Trauma Note"]["dosFrom"] == "2026-01-01"
+    assert len(rows) == 24 and patient["unassignedIds"] == []
+    assert rows["Electrocardiogram (EKG)"]["specialInstructions"] == "Most recent 1 only"
+    assert rows["Progress Note"]["reason"] == "All records" and rows["Progress Note"]["dosFrom"] == "2026-01-01"
 
 
 def test_sops_apply_by_ehr_facility_and_client(client, azure, tmp_path, monkeypatch):
@@ -221,11 +224,13 @@ def test_elation_client_sops_follow_the_facility(client, azure):
 def test_documents_list_fhir_codes_and_browser_tabs(client, azure):
     azure.answer = decision(inclusion=[ekg(), rule("Office/Clinic Note", [], codes=("11506-3",))])
     fhir = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]["documents"]
-    assert {"documentType": "Electrocardiogram-EKG", "loincCodes": ["11524-6"], "tabs": [],
+    assert {"documentType": "Electrocardiogram (EKG)", "loincCodes": ["11524-6"], "tabs": [],
+            "subtypes": ["Electrocardiogram (EKG)"], "instructions": None,
             "specialInstructions": "Most recent 1 only", "dosFrom": None, "dosTo": None,
             "dosSpecificDates": []} in fhir
     note = next(d for d in fhir if d["documentType"] == "Office/Clinic Note")
-    assert note["loincCodes"] == ["34108-1"] and note["dosFrom"] == "2026-01-01"
+    assert note["loincCodes"] == ["34108-1", "75493-7"] and note["dosFrom"] == "2026-01-01"
+    assert note["subtypes"] == ["Office/Clinic Note", "Surgery Office/Clinic Note"]
 
     azure.answer = decision(inclusion=[rule("Office visit", ["T1", "T2"], label="P1")])
     for x in azure.answer["rules"]:
@@ -239,7 +244,7 @@ def test_the_plain_route_has_the_documents_list_too(client, azure):
     azure.answer = decision(inclusion=[ekg()])
     body = {"request_type": "fhir", "ehr": "33333333", "service_note": "Latest EKG"}
     r = client.post(PLAIN, headers=H, json=body).json()
-    assert r["documents"][0]["document_type"] == "Electrocardiogram-EKG"
+    assert r["documents"][0]["document_type"] == "Electrocardiogram (EKG)"
     assert r["documents"][0]["loinc_codes"] == ["11524-6"]
 
 
@@ -314,3 +319,83 @@ def test_elation_tabs_by_facility_and_client(client, azure, client_name, tabs):
             "project": {"clientName": client_name} if client_name else None}
     patient = client.post(ROUTE, headers=H, json=body).json()["patients"][0]
     assert [d["tabs"][0] for d in patient["documents"]] == tabs
+
+
+
+def test_folder_lists_are_sent_unredacted_and_named_in_the_answer(client, azure):
+    patient = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]
+    sent = json.dumps(azure.bodies[0])
+    assert "Trauma Note" in sent and "ED Pre-Arrival Note" in sent   # titles, not names
+    assert "Document types and tabs from the SOP folder" in sent
+    assert "Trauma Note" not in patient["redaction"]["sentText"] if "redaction" in patient else True
+    assert patient["sopDocuments"] == ["general/retrieval-rules.md", "33333333/cerner-retrieval.md",
+                                       "33333333/generic_sop.md", "33333333/document_types.json"]
+
+
+def test_json_and_word_sops_and_setting_files(client, azure, tmp_path, monkeypatch):
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    folder = tmp_path / "33333333"
+    folder.mkdir()
+    (folder / "aliases.txt").write_text("cerner\n")
+    (folder / "request_type.txt").write_text("fhir\n")
+    (folder / "from_db.json").write_text(json.dumps([{"title": "Labs", "content": "1.1 Take HbA1c results."},
+                                                     {"title": "Billing", "content": "2.1 Leave out invoices."}]))
+    (folder / "rules.json").write_text(json.dumps({"exclude": ["Consent"]}))
+    client.post(ROUTE, headers=H, json=EXAMPLE)
+    sent = json.dumps(azure.bodies[0])
+    assert "33333333/from_db.json: Labs" in sent and "2.1 Leave out invoices." in sent
+    assert "33333333/rules.json" in sent and "Consent" in sent
+    assert "aliases.txt" not in sent and "request_type.txt" not in sent
+
+
+def test_an_unreadable_doc_names_the_fix(client, tmp_path, monkeypatch):
+    import inclusion_api.sop_library as library
+    monkeypatch.setattr(library, "DOC_READERS", ())
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    (tmp_path / "33333333").mkdir()
+    (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
+    (tmp_path / "33333333" / "old.doc").write_bytes(b"\xd0\xcf\x11\xe0 not really word")
+    r = client.post(ROUTE, headers=H, json=EXAMPLE)
+    assert r.status_code == 500 and "save it as .docx" in r.json()["detail"]
+
+
+def no_dates(**extra):
+    body = {key: value for key, value in EXAMPLE.items() if key not in ("dateRange",)}
+    body["patients"] = [{**EXAMPLE["patients"][0], "datesOfService": []}]
+    return {**body, "serviceNote": "Most recent EKG.", "requestDate": "2026-12-01", **extra}
+
+
+@pytest.mark.parametrize("request_type,start,rule", [
+    ("Attorney", "2021-12-01", "Attorney (Billable): 5 years back from 2026-12-01"),
+    ("Continued Care", "2024-12-01", "Continued Care (Non-Billable): 2 years back from 2026-12-01"),
+    ("Subpoena", "1958-05-18", "Subpoena (Billable): DOB to 2026-12-01"),
+    (None, "2021-12-01", "No request type; 5 years back from 2026-12-01"),
+])
+def test_without_dates_the_request_type_sets_them(client, azure, request_type, start, rule):
+    # the model copies a redacted DOB and invents its own range for the row: both are replaced
+    azure.answer = {**decision(inclusion=[{**ekg(), "dos_from": "[DOB_1]", "dos_to": "2026-12-01"}]),
+                    "dos_source": "none", "dos_from": None, "dos_to": None}
+    extra = {"roiRequestType": request_type} if request_type else {}
+    patient = client.post(ROUTE, headers=H, json=no_dates(**extra)).json()["patients"][0]
+    assert (patient["dosFrom"], patient["dosTo"], patient["dosSource"]) == (start, "2026-12-01", "request_type")
+    assert patient["dosRule"].startswith(rule)
+    assert [(d["dosFrom"], d["dosTo"]) for d in patient["documents"]] == [(start, "2026-12-01")]
+    assert "33333333/request_types.json" in patient["sopDocuments"]
+    assert "1958-05-18" not in json.dumps(azure.bodies[0])   # the DOB itself is never sent
+
+
+def test_billing_type_comes_from_the_request_type(client, azure):
+    client.post(ROUTE, headers=H, json=no_dates(roiRequestType="Disability"))
+    assert "Billing type: Billable" in json.dumps(azure.bodies[0])
+
+
+def test_an_unknown_request_type_is_refused(client):
+    r = client.post(ROUTE, headers=H, json=no_dates(roiRequestType="Lunch"))
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("path", sorted(__import__("pathlib").Path(__file__).parents[1].joinpath("samples").glob("*.json")),
+                         ids=lambda p: p.name)
+def test_every_sample_request_is_accepted(client, azure, path):
+    r = client.post(ROUTE, headers=H, json=json.loads(path.read_text()))
+    assert r.status_code == 200, r.text

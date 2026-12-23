@@ -40,7 +40,9 @@ curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Conte
 | `project.clientId` / `clientName` | adds that client's SOPs at the facility when it has a folder |
 | `patients` | 1 to 50; each is answered separately, under request ID `<requestId>:<patientRef>` |
 | `serviceNote`, `dateRange` | what is asked for; `dateRange` wins over the note's wording ("YTD") |
-| `billingType`, `roiRequestType`, `requestDate` | optional: the SOP date-range matrix terms (Billable, Attorney, date of request) |
+| `roiRequestType` | optional, one of: Continued Care, Transition of Care, Health Insurance, Patient/Individual, Others, Workers Compensation, Disability, Attorney, Life Insurance, HITECH, Subpoena, Government. For FHIR with no dates anywhere in the request, the EHR's `request_types.json` turns it into a date range (2 or 5 years back, or DOB to present; 5 years when not given) |
+| `requestDate` | optional, `YYYY-MM-DD`: the date of request the range counts back from; default today |
+| `billingType` | optional: `Billable` or `Non-Billable`; filled in from `roiRequestType` |
 | `requestType` | optional: `fhir` or `browser`, used only where no SOP folder sets it |
 | `model` | optional: another deployment than `INCLUSION_API_MODEL` |
 | `sops` | optional: extra SOPs as `{title, content}`, applied after the folder's |
@@ -56,8 +58,13 @@ Per patient, `documents` is the list to retrieve:
  "specialInstructions": "Most recent 1 only", "dosFrom": "2025-01-01", "dosTo": "2026-12-09", "dosSpecificDates": []}
 ```
 
+- `subtypes`: the specific titles to search for and attach (from `document_types.json` or `tabs.json`);
+  `instructions`: the standing instructions for that type or tab.
 - FHIR: `loincCodes` (from the EHR's `document_types.json` where the type is there), `tabs` empty.
 - Browser: `tabs` to open, `loincCodes` empty.
+- `dosRule`: when the request gave no dates, where they came from, e.g. `Attorney (Billable): 5 years back
+  from 2026-12-01; latest: Last 1 Specific Report for each Document; if none found: Extend the range`.
+- `sopDocuments`: the SOP files applied and the master files used.
 - `inclusion` and `exclusion` hold every decision with its reason and SOP reference; `needsReview` the
   questions the SOPs leave open; `usage` and `cost` the model call. `totalUsage` and `totalCost` add up all
   patients.
@@ -75,7 +82,9 @@ sops/666666666/facilities/22222222/tabs.json      athena, Preferred Primary Care
 sops/77777777/facilities/11111111/clients/hcsc/   Elation (dummy ID), Suvisha (dummy ID), client HCSC
 ```
 
-Drop in `.md`, `.txt`, `.pdf` or `.docx` files. They apply from the general to the specific (general, EHR,
+Drop in `.md`, `.txt`, `.pdf`, `.docx`, `.doc` or `.json` files. A JSON SOP (e.g. exported from a database)
+is `{"title", "content"}`, a list of them, or any JSON, sent as text. `.doc` needs `antiword` (in the Docker
+image) or macOS `textutil`. `aliases.txt`, `request_type.txt` and the `.json` masters are settings, never SOPs. They apply from the general to the specific (general, EHR,
 facility, client), and where they differ the later one wins. A new folder is a new EHR (named by its EHR ID, with its names in `aliases.txt`), facility or client;
 a client folder is `project.clientId`, or `project.clientName` in lower case with dashes. Files are read on each request, so no
 restart is needed; Docker mounts `./sops`, so no rebuild either. `INCLUSION_API_SOP_DIR` points elsewhere.
@@ -87,10 +96,13 @@ client level (the most specific one wins):
 {"kind": "document_types", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
  "facility_name": null, "client": null, "description": "...",
  "items": [{"name": "History and Physical", "category": "History & Physical", "include": true,
-            "loinc": ["34117-2"], "description": null, "reason": null, "instructions": null}]}
+            "loinc": ["34117-2"], "subtypes": ["History and Physical", "Preadmission History & Assessment"], "description": null, "reason": null, "instructions": null}]}
 ```
 
-`kind` is `tabs` for a tab list. Every included item gets a row; the model sets its dates and special
+`kind` is `tabs` for a tab list. `subtypes` are the specific titles a type or tab covers: the model matches
+by them (they are sent unredacted, like the SOPs), and the answer returns them. `request_types.json` has the
+same outer format with `kind: "request_types"`, `default_years` and rows of `name`, `billing_type`, `years`,
+`dob_to_present`, `latest`, `counted_from`, `if_none_found`. Every included item gets a row; the model sets its dates and special
 instructions. Items with `include: false` are excluded without the model, with their `reason`. `loinc`
 (FHIR) gives the codes; `description` and `instructions` (e.g. "Take separately") go to the model.
 

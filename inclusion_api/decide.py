@@ -13,8 +13,8 @@ from typing import Any, get_args
 from model_router import Doc, KnownPHI, LLMResult, ModelRouter
 
 from inclusion_api.router_client import RouterClient
-from inclusion_api.sop_library import MASTER, MasterType, document_master, library_sops, request_type, \
-    tab_master
+from inclusion_api.sop_library import MASTER, REQUEST_TYPES_FILE, MasterType, document_master, library_sops, \
+    most_specific_source, request_type, request_types, tab_master
 from inclusion_api.schemas import BrowserRow, Decision, Dos, FhirDecision, FhirRow, FhirRule, InclusionRequest, \
     InclusionResponse, Loinc, LoincOut, Redaction, RequestType, RetrievalDocument, Rule, Summary, Tab
 
@@ -82,6 +82,7 @@ This is a browser automation request: a robot opens tabs in a records system.
 LOINC = re.compile(r"^\d{1,7}-\d$")
 # A master of about 80 types to decide is about 8,000 output tokens; gpt-4o allows 16,384.
 MAX_TOKENS = 16_000
+FOLDER_LISTS = "Document types and tabs from the SOP folder"
 ALLOWED_HEADING = ("Document types allowed (every type the records system has; the names to answer with, "
                    "not what is asked for):")
 
@@ -184,6 +185,27 @@ def lookback_range(years: int | None, today: date | None = None) -> tuple[str, s
     return start.isoformat(), today.isoformat()
 
 
+def matrix_period(req: InclusionRequest, born: date | None) -> tuple[tuple[str, str] | None, str | None]:
+    """The date range of the EHR's request-type matrix for a request without dates, and the rule it came from."""
+    table = request_types(req.ehr, req.facility_id, req.client) if req.ehr else None
+    if table is None:
+        return None, None
+    on = req.request_date or date.today()
+    row = table.row(req.roi_request_type)
+    if row is None:
+        rule = (f"{req.roi_request_type}: not in the matrix" if req.roi_request_type else "No request type") + \
+            f"; {table.default_years} years back from {on.isoformat()}"
+        return lookback_range(table.default_years, on), rule
+    tail = f"; latest: {row.latest}" if row.latest else ""
+    tail += f"; if none found: {row.if_none_found}" if row.if_none_found else ""
+    head = f"{row.name} ({row.billing_type})" if row.billing_type else row.name
+    if row.dob_to_present:
+        period = (born.isoformat(), on.isoformat()) if born else None
+        return period, f"{head}: DOB to {on.isoformat()}" + ("" if born else " (no DOB given)") + tail
+    years = row.years if row.years is not None else table.default_years
+    return lookback_range(years, on), f"{head}: {years} years back from {on.isoformat()}{tail}"
+
+
 def _type_names(req: InclusionRequest) -> list[str]:
     """The names the model may use. A browser request has no files, so its candidates are names too."""
     if req.request_type == "browser" and req.candidates:
@@ -191,22 +213,43 @@ def _type_names(req: InclusionRequest) -> list[str]:
     return req.document_types
 
 
-def _request_lines(req: InclusionRequest, period: tuple[str, str] | None) -> list[str]:
+def _type_lines(req: InclusionRequest, subtypes: dict[str, list[str]] | None = None) -> list[str]:
+    names = _type_names(req)
+    if not names:
+        return []
+    known = subtypes or {}
+    return [ALLOWED_HEADING, *(f"P{i} | {t}" + (f" | covers: {', '.join(known[t])}" if known.get(t) else "")
+                               for i, t in enumerate(names, 1))]
+
+
+def folder_lists(req: InclusionRequest, subtypes: dict[str, list[str]]) -> Doc:
+    """The document types and tabs from the SOP folder, sent like an SOP: they hold no patient data, and their
+    titles ("Trauma Note", "Quick View") would otherwise be taken for names and redacted."""
+    tabs = _listing(req) if req.request_type == "browser" else []
+    return Doc(title=FOLDER_LISTS, content="\n".join([*_type_lines(req, subtypes), "", *tabs]).strip())
+
+
+def _request_lines(req: InclusionRequest, period: tuple[str, str] | None, in_document: bool = False) -> list[str]:
     lines = [f"Today: {date.today().isoformat()}", f"Retrieval channel: {req.request_type}"]
-    if names := _type_names(req):
-        lines += [ALLOWED_HEADING, *(f"P{i} | {t}" for i, t in enumerate(names, 1))]
+    if in_document:
+        lines.append(f"Document types allowed{' and browser tabs' if req.request_type == 'browser' else ''}: "
+                     f"in the document \"{FOLDER_LISTS}\".")
+    else:
+        lines += _type_lines(req)
     if period:
         lines.append(f"If the service note above gives no dates of service, the DOS is dos_from {period[0]}, "
                      f"dos_to {period[1]}, dos_source request_type. If it gives dates, ignore this line.")
     return lines
 
 
-def user_turn(req: InclusionRequest, phi: KnownPHI, period: tuple[str, str] | None = None) -> str:
+def user_turn(req: InclusionRequest, phi: KnownPHI, period: tuple[str, str] | None = None,
+              in_document: bool = False) -> str:
     patient = [req.patient_name.strip()] if req.patient_name else []
     if phi.dob:
         patient.append(f"age {age_text(phi.dob)} as of {date.today().isoformat()}")
     return "\n".join([f"Patient: {', '.join(patient) or 'not given'}", "", "Service note:", req.service_note.strip(),
-                      "", *_request_lines(req, period), "", *_listing(req)])
+                      "", *_request_lines(req, period, in_document), "",
+                      *([] if in_document and req.request_type == "browser" else _listing(req))])
 
 
 def valid_loinc(code: str) -> bool:
@@ -241,8 +284,17 @@ def _given_text(req: InclusionRequest) -> str:
                       *(f"{c.title} {c.description or ''}" for c in req.candidates)])
 
 
+def _iso(value: str | None) -> str | None:
+    """A YYYY-MM-DD date, or None for anything else (a placeholder such as [DOB_1])."""
+    try:
+        return date.fromisoformat(value).isoformat() if value else None
+    except ValueError:
+        return None
+
+
 def _dos(start: str | None, end: str | None, dates: list[str]) -> dict[str, Any]:
     """The dos / dos_list pair: a range or separate dates, never both."""
+    start, end, dates = _iso(start), _iso(end), [d for d in map(_iso, dates) if d]
     if start or end:
         return {"dos": Dos(from_=start, to=end)}
     return {"dos_list": dates} if dates else {}
@@ -345,6 +397,7 @@ def to_response(res: LLMResult[Any], req: InclusionRequest, model: str, request_
     elif source == "request_type":   # no years configured, so they came from an SOP
         source = "sop"
     out.dos, out.dos_list, out.dos_source = dos.get("dos"), dos.get("dos_list"), source
+    matrix = source == "request_type"   # the request gave no dates: every row takes the configured range
 
     by_file = fhir and bool(req.candidates)   # rows are then named after the candidates, not the document types
     titles = {c.id: c.title for c in req.candidates}
@@ -388,7 +441,7 @@ def to_response(res: LLMResult[Any], req: InclusionRequest, model: str, request_
                 continue
             common = {"reason": rule.reason, "sop_reference": rule.sop_reference,
                       "special_instructions": rule.special_instructions,
-                      **(_dos(rule.dos_from, rule.dos_to, rule.dos_dates) or fallback)}
+                      **(fallback if matrix else _dos(rule.dos_from, rule.dos_to, rule.dos_dates) or fallback)}
             if not fhir:
                 found += [BrowserRow(**common, document_type=listed_type(rule), tab_name=tab) for tab in items or [None]]
                 continue
@@ -427,24 +480,43 @@ def decide(router: ModelRouter | RouterClient, req: InclusionRequest, default_mo
     phi = patient_phi(req, {} if remote else router.config.redaction.request_field_map)
     model = req.model or default_model
     fhir = req.request_type == "fhir"
-    period = lookback_range((lookback or {}).get(req.request_type))
+    period, dos_rule = matrix_period(req, phi.dob) if fhir else (None, None)
+    period = period or lookback_range((lookback or {}).get(req.request_type))
     req, master = _with_master(req, fhir)
-    res = router.run(model, SYSTEM + (FHIR if fhir else BROWSER), user_turn(req, phi, period), documents=sops_for(req),
+    sops = sops_for(req)
+    lists = [folder_lists(req, {m.document_type: m.subtypes for m in master if m.subtypes})] if master else []
+    res = router.run(model, SYSTEM + (FHIR if fhir else BROWSER), user_turn(req, phi, period, bool(master)),
+                     documents=sops + lists,
                      response_model=FhirDecision if fhir else Decision, phi=phi, restore_phi=req.restore_phi,
                      max_tokens=MAX_TOKENS, temperature=0, **({"request_id": request_id} if remote else {}))
     out = to_response(res, req, model, request_id, period, master)
+    if out.dos_source == "request_type" and dos_rule:
+        out.dos_rule = dos_rule
     _name_master_tabs(out, master)
-    out.documents = retrieval_documents(out.inclusion)
+    out.documents = retrieval_documents(out.inclusion, master)
+    out.sop_documents = list(dict.fromkeys([d.title for d in sops] + [m.source for m in master if m.source]
+                                           + _matrix_source(req, out.dos_rule)))
     return out, res
 
 
-def retrieval_documents(rows: list[FhirRow] | list[BrowserRow]) -> list[RetrievalDocument]:
+def _matrix_source(req: InclusionRequest, dos_rule: str | None) -> list[str]:
+    if not (dos_rule and req.ehr):
+        return []
+    path = most_specific_source(req, REQUEST_TYPES_FILE)
+    return [path] if path else []
+
+
+def retrieval_documents(rows: list[FhirRow] | list[BrowserRow],
+                        master: list[MasterType] | None = None) -> list[RetrievalDocument]:
     """Included rows grouped by document type, instructions and dates: what to retrieve."""
+    known = {m.document_type: m for m in master or []}
     grouped: dict[tuple[Any, ...], RetrievalDocument] = {}
     for row in rows:
         dates = (row.dos.from_ if row.dos else None, row.dos.to if row.dos else None, tuple(row.dos_list or []))
+        item = known.get(row.document_type)
         doc = grouped.setdefault((row.document_type, row.special_instructions, dates), RetrievalDocument(
             document_type=row.document_type, special_instructions=row.special_instructions,
+            subtypes=item.subtypes if item else [], instructions=item.instructions if item else None,
             dos_from=dates[0], dos_to=dates[1], dos_specific_dates=list(dates[2])))
         if isinstance(row, BrowserRow):
             _add(doc.tabs, row.tab_name)

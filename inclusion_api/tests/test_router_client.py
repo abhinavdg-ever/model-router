@@ -45,7 +45,7 @@ def test_the_answer_comes_through_router_api(router_app, azure):
         r = c.post("/v1/inclusion-exclusion", headers=H, json=EXAMPLE)
     assert r.status_code == 200, r.text
     patient = r.json()["patients"][0]
-    assert patient["ok"] and patient["documents"][0]["loincCodes"] == ["34108-1"]
+    assert patient["ok"] and patient["documents"][0]["loincCodes"] == ["34108-1", "75493-7"]
     assert patient["usage"]["total_tokens"] > 0
     sent = json.dumps(azure.bodies[0])
     assert "MRN-0002" not in sent and "1958-05-18" not in sent   # redacted in router_api

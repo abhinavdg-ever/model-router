@@ -1,0 +1,27 @@
+{
+  "requestId": "S-006",
+  "chaseId": "CS-006",
+  "source": "ROI",
+  "ehr": "666666666",
+  "facility": {
+    "facilityId": "22222222",
+    "facilityName": "Preferred Primary Care"
+  },
+  "patients": [
+    {
+      "patientRef": "P6",
+      "patientId": "MRN-P6",
+      "firstName": "TEST",
+      "lastName": "PATIENT SIX",
+      "dateOfBirth": "1966-08-15",
+      "memberId": "MBR-P6",
+      "datesOfService": [],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "Latest mammogram and the most recent office visit.",
+  "dateRange": {
+    "from": "2024-01-01",
+    "to": "2026-12-31"
+  }
+}

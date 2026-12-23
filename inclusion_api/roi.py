@@ -7,7 +7,8 @@ Import, chase, facility and submitter IDs are echoed back, never sent.
 """
 from __future__ import annotations
 
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -81,6 +82,15 @@ EXAMPLES = {
 }
 
 
+RoiRequestType = Literal[
+    "Continued Care", "Transition of Care", "Health Insurance", "Patient/Individual", "Others",
+    "Workers Compensation", "Disability", "Attorney", "Life Insurance", "HITECH", "Subpoena", "Government"]
+BILLING = {"Continued Care": "Non-Billable", "Transition of Care": "Non-Billable", "Health Insurance": "Non-Billable",
+           "Patient/Individual": "Non-Billable", "Government": "Non-Billable", "Others": "Billable",
+           "Workers Compensation": "Billable", "Disability": "Billable", "Attorney": "Billable",
+           "Life Insurance": "Billable", "HITECH": "Billable", "Subpoena": "Billable"}
+
+
 class RoiRequest(_Camel):
     request_type: RequestType | None = Field(default=None, description=(
         "fhir or browser. The SOP folder's request_type.txt for the EHR, facility or client wins; needed only "
@@ -88,12 +98,14 @@ class RoiRequest(_Camel):
     ehr: str | None = Field(default=None, description=(
         "The EHR by name (cerner, athena, elation) or EMR ID (33333333): its SOPs are applied, and the facility's when "
         "sops/<ehr>/facilities/<facilityId>/ exists. Needed when sops is empty"))
-    billing_type: str | None = Field(default=None, examples=["Non-Billable"], description=(
-        "Billable or Non-Billable: with roiRequestType, picks the SOP's date range when the note gives none"))
-    roi_request_type: str | None = Field(default=None, examples=["Continued Care"], description=(
-        "The SOP's request type: Continued Care, Transition of Care, Attorney, Subpoena ... (not requestType)"))
-    request_date: str | None = Field(default=None, examples=["2026-12-09"], description=(
-        "Date of request or order created date, YYYY-MM-DD: SOP date ranges count back from it. Default today"))
+    roi_request_type: RoiRequestType | None = Field(default=None, description=(
+        "The ROI request type (not requestType). For FHIR without dates of service in serviceNote or dateRange, the "
+        "EHR's request_types.json gives the date range: 2 or 5 years back from requestDate, or DOB to present. "
+        "Not given: 5 years"))
+    billing_type: Literal["Billable", "Non-Billable"] | None = Field(default=None, description=(
+        "Filled in from the request type when left out"))
+    request_date: date | None = Field(default=None, examples=["2026-12-09"], description=(
+        "Date of request or order created date, YYYY-MM-DD: the date range counts back from it. Default today"))
     request_id: str = Field(min_length=1, max_length=100, description="Each patient's answer is kept under "
                             "<requestId>:<patientRef>")
     import_id: str | None = None
@@ -135,7 +147,9 @@ class RoiDocument(_Camel):
     document_type: str
     loinc_codes: list[str] = Field(default=[], description="FHIR: the LOINC codes to search; empty for browser")
     tabs: list[str] = Field(default=[], description="Browser: the tabs to open; empty for FHIR")
+    subtypes: list[str] = Field(default=[], description="The specific titles to search for and attach")
     special_instructions: str | None = Field(default=None, description="e.g. 'Most recent 1 only'")
+    instructions: str | None = Field(default=None, description="Standing instructions for this type or tab")
     dos_from: str | None = None
     dos_to: str | None = None
     dos_specific_dates: list[str] = Field(default=[], description="Separate dates of service, instead of a range")
@@ -149,7 +163,11 @@ class RoiPatientResult(_Camel):
     dos_to: str | None = None
     dos_specific_dates: list[str] = []
     dos_source: DosSource = "none"
+    dos_rule: str | None = Field(default=None, description=(
+        "When the request gave no dates: the rule they came from, e.g. 'Attorney (Billable): 5 years back from "
+        "2026-12-01; latest: Last 1 Specific Report for each Document; if none found: Extend the range'"))
     summary: Summary = Summary()
+    sop_documents: list[str] = Field(default=[], description="The SOP files applied and the master files used")
     documents: list[RoiDocument] = Field(default=[], description=(
         "What to retrieve, one entry per document type: LOINC codes (FHIR) or tabs (browser), special "
         "instructions and dates. inclusion and exclusion hold the detail and the reasons"))
@@ -185,9 +203,10 @@ def patient_request_id(req: RoiRequest, index: int, patient: RoiPatient) -> str:
 
 def _lines(req: RoiRequest, patient: RoiPatient) -> list[str]:
     lines = [req.service_note.strip()]
-    terms = [("Billing type", req.billing_type), ("Request type", req.roi_request_type),
-             ("Date of request", req.request_date)]
-    lines += [f"{label}: {value.strip()}" for label, value in terms if value and value.strip()]
+    billing = req.billing_type or BILLING.get(req.roi_request_type or "")
+    terms = [("Billing type", billing), ("Request type", req.roi_request_type),
+             ("Date of request", req.request_date.isoformat() if req.request_date else None)]
+    lines += [f"{label}: {value}" for label, value in terms if value]
     if req.date_range and (req.date_range.from_ or req.date_range.to):
         lines.append(f"Request date range: {req.date_range.from_ or 'open'} to {req.date_range.to or 'open'}")
     if patient.dates_of_service:
@@ -216,6 +235,7 @@ def to_inclusion(req: RoiRequest, index: int, patient: RoiPatient) -> InclusionR
         patient_name=f"{patient.last_name.strip()}, {patient.first_name.strip()}", dob=patient.date_of_birth or None,
         service_note="\n".join(_lines(req, patient)), ehr=req.ehr, sops=req.sops, candidates=req.documents,
         facility_id=req.facility.facility_id if req.facility else None,
+        roi_request_type=req.roi_request_type, request_date=req.request_date,
         client=(req.project.client_id or req.project.client_name) if req.project else None,
         tabs=req.tabs, document_types=req.document_types, phi=_phi(patient) or None, model=req.model,
         restore_phi=req.restore_phi)
@@ -241,7 +261,8 @@ def patient_result(request_id: str, patient: RoiPatient, answer: InclusionRespon
     return RoiPatientResult(
         patient_ref=patient.patient_ref, request_id=request_id, ok=answer.ok,
         dos_from=answer.dos.from_ if answer.dos else None, dos_to=answer.dos.to if answer.dos else None,
-        dos_specific_dates=answer.dos_list or [], dos_source=answer.dos_source, summary=answer.summary,
+        dos_specific_dates=answer.dos_list or [], dos_source=answer.dos_source, dos_rule=answer.dos_rule, summary=answer.summary,
+        sop_documents=answer.sop_documents,
         documents=[RoiDocument(**d.model_dump()) for d in answer.documents], inclusion=_rows(answer.inclusion), exclusion=_rows(answer.exclusion), needs_review=answer.needs_review,
         unassigned_ids=answer.unassigned_ids, conflicting_ids=answer.conflicting_ids, model=answer.model,
         usage=answer.usage, cost=answer.cost, redaction_counts=answer.redaction.counts, error=answer.error)

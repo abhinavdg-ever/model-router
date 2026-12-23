@@ -12,15 +12,25 @@
       "category": "Visit notes",
       "include": true,
       "loinc": [],
+      "subtypes": [
+        "Progress Note",
+        "Provider Note",
+        "ED"
+      ],
       "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
       "reason": null,
-      "instructions": "Visit notes only: Progress Note, Provider Note, ED. Leave out non-visit documents and Icon Documents (green chart icon)."
+      "instructions": "Leave out non-visit documents and Icon Documents (green chart icon)."
     },
     {
       "name": "Imaging Reports",
       "category": "Reports",
       "include": true,
       "loinc": [],
+      "subtypes": [
+        "Mammogram",
+        "Colonoscopy",
+        "Sigmoidoscopy"
+      ],
       "description": "Reports > Imaging Reports",
       "reason": null,
       "instructions": "Mammogram, Colonoscopy and Sigmoidoscopy only."
@@ -30,6 +40,7 @@
       "category": "Reports",
       "include": false,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Cardiac Reports",
       "reason": "Non-visit: excluded for Wellmed",
       "instructions": null
@@ -39,6 +50,7 @@
       "category": "Reports",
       "include": false,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Pulmonary Reports",
       "reason": "Non-visit: excluded for Wellmed",
       "instructions": null
@@ -48,6 +60,7 @@
       "category": "Reports",
       "include": false,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Consult Reports",
       "reason": "Non-visit: excluded for Wellmed",
       "instructions": null
@@ -57,6 +70,7 @@
       "category": "Reports",
       "include": false,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Procedure Reports",
       "reason": "Non-visit: excluded for Wellmed",
       "instructions": null
@@ -66,6 +80,7 @@
       "category": "Reports",
       "include": false,
       "loinc": [],
+      "subtypes": [],
       "description": "Reports > Hospital Reports",
       "reason": "Non-visit: excluded for Wellmed",
       "instructions": null
