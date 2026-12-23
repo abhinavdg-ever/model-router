@@ -23,5 +23,5 @@
     }
   ],
   "serviceNote": "HEDIS CBP: office visits with a blood pressure reading on the dates of service listed.",
-  "roiRequestType": "Health Insurance"
+  "requestType": "Health Insurance"
 }

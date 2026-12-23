@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 
 from router_api.passwords import parse_passwords
 
+# The test UI's shared password (frontend-test). Only its salted hash is here; turn it off with <prefix>UI_LOGIN=false
+UI_PASSWORD_HASH = "sha256.QogZQoaEf8TYEpxJ-Jz97w.s-snJnGRGNE-4ByXHTOazE3THhW-I9r6QIxG1GVQETc"
+
 
 def _flag(name: str, default: bool) -> bool:
     value = os.environ.get(name)
@@ -17,6 +20,7 @@ class ApiSettings:
     api_keys: tuple[str, ...] = ()
     passwords: dict[str, str] = field(default_factory=dict)   # label to password hash; see passwords.py
     allow_no_auth: bool = False          # local development only: every request is accepted
+    ui_login: bool = False               # accept the test UI's password (from_env turns it on)
     docs_enabled: bool = True
     max_file_mb: float = 10.0
     max_files: int = 20
@@ -43,6 +47,7 @@ class ApiSettings:
         return cls(api_keys=listed("KEYS"),
                    passwords=passwords,
                    allow_no_auth=_flag(prefix + "NO_AUTH", False),
+                   ui_login=_flag(prefix + "UI_LOGIN", True),
                    docs_enabled=_flag(prefix + "DOCS", True),
                    max_file_mb=float(env("MAX_FILE_MB", "10")),
                    max_files=int(env("MAX_FILES", "20")),

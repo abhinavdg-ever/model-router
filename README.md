@@ -191,6 +191,12 @@ Async code: `await arouter_run(...)`, same arguments. Redaction only, nothing se
 python -m router_api            # reads .env; http://127.0.0.1:8080
 ```
 
+### Test UI
+
+`frontend-test/` is a browser UI for both services: inclusion / exclusion requests with the answer as a table
+(or raw JSON) and the SOPs applied, and plain model calls. It asks for the shared test password. See
+[frontend-test/README.md](frontend-test/README.md); `GET /v1/models` lists the models it offers.
+
 ### Swagger
 
 Open http://127.0.0.1:8080/docs. The browser asks for a login: **any username, your access password

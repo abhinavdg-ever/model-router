@@ -8,8 +8,8 @@ import logging
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPBasic, HTTPBasicCredentials
 
-from router_api.passwords import find
-from router_api.settings import ApiSettings
+from router_api.passwords import find, matches
+from router_api.settings import UI_PASSWORD_HASH, ApiSettings
 
 log = logging.getLogger("model_router.api")
 
@@ -29,7 +29,9 @@ def caller(secret: str | None, settings: ApiSettings) -> str | None:
     if any(hmac.compare_digest(secret.encode(), k.encode()) for k in settings.api_keys):
         return "api-key"
     label = find(secret, settings.passwords)
-    return f"password:{label}" if label else None
+    if label:
+        return f"password:{label}"
+    return "password:ui" if settings.ui_login and matches(secret, UI_PASSWORD_HASH) else None
 
 
 def require_auth(request: Request, key: str | None = Depends(api_key_header),

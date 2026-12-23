@@ -73,7 +73,7 @@ def test_special_instructions_and_one_row_per_specific_date(client, azure):
 
 def test_browser_rows_carry_tab_names(client, azure):
     azure.answer = decision(inclusion=[ekg(candidates=["T2"])])
-    body = {**EXAMPLE, "requestType": "browser", "ehr": "elation", "tabs": ["Lab Results", "Cardiology"]}
+    body = {**EXAMPLE, "retrievalType": "browser", "ehr": "elation", "tabs": ["Lab Results", "Cardiology"]}
     row = client.post(ROUTE, headers=H, json=body).json()["patients"][0]["inclusion"][0]
     assert row["tabName"] == "Cardiology" and row["documentType"] == "Electrocardiogram (EKG)" and row["loinc"] is None
     assert "general/retrieval-rules.md" in json.dumps(azure.bodies[0])
@@ -119,12 +119,12 @@ def test_the_master_names_the_types_and_excludes_without_the_model(client, azure
 
 def test_emr_id_facility_and_the_sop_matrix_terms(client, azure):
     body = {**EXAMPLE, "ehr": "33333333", "facility": {"facilityId": "22222227"}, "billingType": "Billable",
-            "roiRequestType": "Attorney", "requestDate": "2026-12-01"}
+            "requestType": "Attorney", "orderDate": "2026-12-01"}
     assert client.post(ROUTE, headers=H, json=body).status_code == 200
     sent = json.dumps(azure.bodies[0])
     assert "generic_sop.md" in sent
     assert "facilities/22222227/facility_sop.md" in sent
-    assert "Billing type: Billable" in sent and "Request type: Attorney" in sent and "Date of request: 2026-12-01" in sent
+    assert "Billing type: Billable" in sent and "Request type: Attorney" in sent and "Order date: 2026-12-01" in sent
     assert "Retrieval channel: fhir" in sent
 
 
@@ -174,7 +174,7 @@ def test_client_folder_names():
 
 
 def athena_body(**extra):
-    return {**EXAMPLE, "requestType": "browser", "ehr": "666666666", "facility": {"facilityId": "22222222"}, **extra}
+    return {**EXAMPLE, "retrievalType": "browser", "ehr": "666666666", "facility": {"facilityId": "22222222"}, **extra}
 
 
 def test_tabs_json_gives_the_tabs_and_excludes_the_no_tabs_without_the_model(client, azure):
@@ -213,7 +213,7 @@ def test_rules_sharing_a_tab_give_one_row(client, azure):
 
 
 def test_elation_client_sops_follow_the_facility(client, azure):
-    body = {**EXAMPLE, "requestType": "browser", "ehr": "elation", "facility": {"facilityId": "11111111"},
+    body = {**EXAMPLE, "retrievalType": "browser", "ehr": "elation", "facility": {"facilityId": "11111111"},
             "project": {"clientName": "Wellmed"}}
     assert client.post(ROUTE, headers=H, json=body).status_code == 200
     titles = re.findall(r"(?:general|77777777)/[\w/.-]+\.md", json.dumps(azure.bodies[0]))
@@ -249,22 +249,22 @@ def test_the_plain_route_has_the_documents_list_too(client, azure):
 
 
 def test_the_sop_folder_chooses_fhir_or_browser(client, azure):
-    body = {key: value for key, value in athena_body().items() if key != "requestType"}
+    body = {key: value for key, value in athena_body().items() if key != "retrievalType"}
     r = client.post(ROUTE, headers=H, json=body).json()
-    assert r["requestType"] == "browser" and "Retrieval channel: browser" in json.dumps(azure.bodies[0])
+    assert r["retrievalType"] == "browser" and "Retrieval channel: browser" in json.dumps(azure.bodies[0])
     # Cerner's folder says fhir, whatever the request says
-    r = client.post(ROUTE, headers=H, json={**EXAMPLE, "requestType": "browser"}).json()
-    assert r["requestType"] == "fhir"
+    r = client.post(ROUTE, headers=H, json={**EXAMPLE, "retrievalType": "browser"}).json()
+    assert r["retrievalType"] == "fhir"
 
 
 def test_without_a_folder_setting_the_request_type_is_needed(client, azure, tmp_path, monkeypatch):
     monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
     (tmp_path / "epic").mkdir()
     (tmp_path / "epic" / "sop.md").write_text("1.1 Retrieve everything.")
-    body = {key: value for key, value in EXAMPLE.items() if key != "requestType"}
+    body = {key: value for key, value in EXAMPLE.items() if key != "retrievalType"}
     r = client.post(ROUTE, headers=H, json={**body, "ehr": "epic"})
     assert r.status_code == 422 and "request_type" in r.json()["detail"]
-    assert client.post(ROUTE, headers=H, json={**body, "ehr": "epic", "requestType": "browser"}).status_code == 200
+    assert client.post(ROUTE, headers=H, json={**body, "ehr": "epic", "retrievalType": "browser"}).status_code == 200
 
 
 def _master_file(kind, items, **extra):
@@ -362,7 +362,7 @@ def test_an_unreadable_doc_names_the_fix(client, tmp_path, monkeypatch):
 def no_dates(**extra):
     body = {key: value for key, value in EXAMPLE.items() if key not in ("dateRange",)}
     body["patients"] = [{**EXAMPLE["patients"][0], "datesOfService": []}]
-    return {**body, "serviceNote": "Most recent EKG.", "requestDate": "2026-12-01", **extra}
+    return {**body, "serviceNote": "Most recent EKG.", "orderDate": "2026-12-01", **extra}
 
 
 @pytest.mark.parametrize("request_type,start,rule", [
@@ -375,7 +375,7 @@ def test_without_dates_the_request_type_sets_them(client, azure, request_type, s
     # the model copies a redacted DOB and invents its own range for the row: both are replaced
     azure.answer = {**decision(inclusion=[{**ekg(), "dos_from": "[DOB_1]", "dos_to": "2026-12-01"}]),
                     "dos_source": "none", "dos_from": None, "dos_to": None}
-    extra = {"roiRequestType": request_type} if request_type else {}
+    extra = {"requestType": request_type} if request_type else {}
     patient = client.post(ROUTE, headers=H, json=no_dates(**extra)).json()["patients"][0]
     assert (patient["dosFrom"], patient["dosTo"], patient["dosSource"]) == (start, "2026-12-01", "request_type")
     assert patient["dosRule"].startswith(rule)
@@ -385,12 +385,12 @@ def test_without_dates_the_request_type_sets_them(client, azure, request_type, s
 
 
 def test_billing_type_comes_from_the_request_type(client, azure):
-    client.post(ROUTE, headers=H, json=no_dates(roiRequestType="Disability"))
+    client.post(ROUTE, headers=H, json=no_dates(requestType="Disability"))
     assert "Billing type: Billable" in json.dumps(azure.bodies[0])
 
 
 def test_an_unknown_request_type_is_refused(client):
-    r = client.post(ROUTE, headers=H, json=no_dates(roiRequestType="Lunch"))
+    r = client.post(ROUTE, headers=H, json=no_dates(requestType="Lunch"))
     assert r.status_code == 422
 
 
@@ -399,3 +399,30 @@ def test_an_unknown_request_type_is_refused(client):
 def test_every_sample_request_is_accepted(client, azure, path):
     r = client.post(ROUTE, headers=H, json=json.loads(path.read_text()))
     assert r.status_code == 200, r.text
+
+
+def test_fhir_or_browser_now_goes_in_retrieval_type(client):
+    r = client.post(ROUTE, headers=H, json={**EXAMPLE, "requestType": "fhir"})
+    assert r.status_code == 422 and r.json()["detail"][0]["loc"] == ["body", "requestType"]
+
+
+def test_sop_files_can_be_previewed_and_opened(client):
+    r = client.get("/v1/sops/preview", headers=H, params={"path": "33333333/generic_sop.md"})
+    assert r.status_code == 200 and r.json()["name"] == "generic_sop.md" and r.json()["content"]
+    master = client.get("/v1/sops/preview", headers=H, params={"path": "33333333/document_types.json"}).json()
+    assert master["type"] == "json" and '"kind": "document_types"' in master["content"]
+    entry = client.get("/v1/sops/preview", headers=H, params={"path": "33333333/document_types.json: Labs"})
+    assert entry.status_code == 200
+    raw = client.get("/v1/sops/file", headers=H, params={"path": "33333333/generic_sop.md"})
+    assert raw.status_code == 200 and raw.headers["content-disposition"].startswith("inline")
+
+
+@pytest.mark.parametrize("path", ["../.env", "33333333/../../.env", "/etc/passwd", "33333333/missing.md",
+                                  "../model_router/router_config.example.json", "33333333/.hidden.md", "33333333"])
+def test_nothing_outside_the_sop_folder_is_served(client, path):
+    for route in ("/v1/sops/preview", "/v1/sops/file"):
+        assert client.get(route, headers=H, params={"path": path}).status_code == 404
+
+
+def test_sop_files_need_a_key(client):
+    assert client.get("/v1/sops/preview", params={"path": "33333333/generic_sop.md"}).status_code == 401

@@ -225,6 +225,47 @@ def _docs(root: Path, path: Path) -> list[Doc]:
     return _json_docs(name, text) if path.suffix.lower() == ".json" else [Doc(title=name, content=text)]
 
 
+class SopNotFound(LookupError):
+    pass
+
+
+def sop_file(relative: str) -> Path:
+    """A file in the SOP folder by its path there (as sopDocuments names it). Nothing outside the folder,
+    hidden, or of another file type."""
+    root = sop_dir().resolve()
+    name = relative.split(": ", 1)[0].strip().lstrip("/")   # "rules.json: Labs" is an entry of rules.json
+    path = (root / name).resolve()
+    inside = path != root and root in path.parents
+    if (not inside or any(part.startswith((".", "~")) for part in Path(name).parts)
+            or path.suffix.lower() not in SUFFIXES or not path.is_file()):
+        raise SopNotFound(name)
+    return path
+
+
+def sop_preview(relative: str) -> dict[str, Any]:
+    """The file's text, as the model sees it: extracted from PDF and Word, JSON pretty-printed."""
+    path = sop_file(relative)
+    root = sop_dir().resolve()
+    name = path.relative_to(root).as_posix()
+    if path.stat().st_size > MAX_BYTES:
+        raise SopError(f"SOP file {name} is larger than {MAX_BYTES // (1024 * 1024)} MB")
+    suffix = path.suffix.lower()
+    if suffix == ".doc":
+        text = _doc_text(path, name)
+    else:
+        try:
+            text = extract_text(path.read_bytes(), path.name)
+        except FileError as e:
+            raise SopError(f"SOP file {name}: {e.detail}") from None
+        if suffix == ".json":
+            try:
+                text = json.dumps(json.loads(text), indent=2, ensure_ascii=False)
+            except ValueError:
+                pass
+    return {"path": name, "name": path.name, "type": suffix.lstrip("."), "bytes": path.stat().st_size,
+            "original": suffix in (".pdf", ".docx", ".doc"), "content": text}
+
+
 def folder_name(value: str | None) -> str | None:
     """'Client A' -> 'client-a'; None when nothing usable is left."""
     name = re.sub(r"[^a-z0-9_.-]+", "-", (value or "").strip().lower()).strip("-.")
@@ -263,7 +304,7 @@ def request_type(ehr: str | None, facility_id: str | None = None, client: str | 
     if path is None:
         if given:
             return given
-        raise NoRequestType("request_type: give fhir or browser, or an ehr whose SOP folder has request_type.txt")
+        raise NoRequestType("retrievalType: give fhir or browser, or an ehr whose SOP folder has request_type.txt")
     value = path.read_text(encoding="utf-8").strip().lower()
     if value not in REQUEST_TYPES:
         raise SopError(f"{path.relative_to(sop_dir()).as_posix()}: expected fhir or browser")

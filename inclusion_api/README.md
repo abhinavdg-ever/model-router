@@ -40,10 +40,10 @@ curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Conte
 | `project.clientId` / `clientName` | adds that client's SOPs at the facility when it has a folder |
 | `patients` | 1 to 50; each is answered separately, under request ID `<requestId>:<patientRef>` |
 | `serviceNote`, `dateRange` | what is asked for; `dateRange` wins over the note's wording ("YTD") |
-| `roiRequestType` | optional, one of: Continued Care, Transition of Care, Health Insurance, Patient/Individual, Others, Workers Compensation, Disability, Attorney, Life Insurance, HITECH, Subpoena, Government. For FHIR with no dates anywhere in the request, the EHR's `request_types.json` turns it into a date range (2 or 5 years back, or DOB to present; 5 years when not given) |
-| `requestDate` | optional, `YYYY-MM-DD`: the date of request the range counts back from; default today |
-| `billingType` | optional: `Billable` or `Non-Billable`; filled in from `roiRequestType` |
-| `requestType` | optional: `fhir` or `browser`, used only where no SOP folder sets it |
+| `requestType` | optional, the ROI request type, one of: Continued Care, Transition of Care, Health Insurance, Patient/Individual, Others, Workers Compensation, Disability, Attorney, Life Insurance, HITECH, Subpoena, Government. For FHIR with no dates anywhere in the request, the EHR's `request_types.json` turns it into a date range (2 or 5 years back, or DOB to present; 5 years when not given) |
+| `orderDate` | optional, `YYYY-MM-DD`: the order created date the range counts back from; default today |
+| `billingType` | optional: `Billable` or `Non-Billable`; filled in from `requestType` |
+| `retrievalType` | optional: `fhir` or `browser`, used only where no SOP folder sets it. The response's `retrievalType` says which was used |
 | `model` | optional: another deployment than `INCLUSION_API_MODEL` |
 | `sops` | optional: extra SOPs as `{title, content}`, applied after the folder's |
 
@@ -64,7 +64,9 @@ Per patient, `documents` is the list to retrieve:
 - Browser: `tabs` to open, `loincCodes` empty.
 - `dosRule`: when the request gave no dates, where they came from, e.g. `Attorney (Billable): 5 years back
   from 2026-12-01; latest: Last 1 Specific Report for each Document; if none found: Extend the range`.
-- `sopDocuments`: the SOP files applied and the master files used.
+- `sopDocuments`: the SOP files applied and the master files used. `GET /v1/sops/preview?path=<path>` returns a file's text as the
+  model reads it, and `GET /v1/sops/file?path=<path>` the file itself (PDF and Word as the original). Only files
+  inside the SOP folder are served.
 - `inclusion` and `exclusion` hold every decision with its reason and SOP reference; `needsReview` the
   questions the SOPs leave open; `usage` and `cost` the model call. `totalUsage` and `totalCost` add up all
   patients.
@@ -107,7 +109,7 @@ instructions. Items with `include: false` are excluded without the model, with t
 (FHIR) gives the codes; `description` and `instructions` (e.g. "Take separately") go to the model.
 
 `request_type.txt` (`fhir` or `browser`) in the EHR, facility or client folder decides how records are retrieved
-there; the most specific one wins, also over the request's `requestType`, which is needed only where no folder
+there; the most specific one wins, also over the request's `retrievalType`, which is needed only where no folder
 sets one. Each patient's `documents` lists what to retrieve, one entry per document type: `loincCodes` (FHIR)
 or `tabs` (browser), `specialInstructions`, `dosFrom`, `dosTo`, `dosSpecificDates`.
 

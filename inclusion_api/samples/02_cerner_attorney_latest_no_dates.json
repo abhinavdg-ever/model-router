@@ -20,6 +20,6 @@
     }
   ],
   "serviceNote": "Please send the most recent EKG and the last discharge summary.",
-  "roiRequestType": "Attorney",
-  "requestDate": "2026-12-01"
+  "requestType": "Attorney",
+  "orderDate": "2026-12-01"
 }

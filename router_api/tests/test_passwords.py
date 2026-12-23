@@ -73,3 +73,17 @@ def test_cli_prints_password_and_entry(capsys):
     assert "INCLUSION_API_PASSWORDS" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main(["new", "team", "--password", "short"])
+
+
+def test_the_ui_password_works_only_when_ui_login_is_on(monkeypatch):
+    import router_api.security as security
+    monkeypatch.setattr(security, "UI_PASSWORD_HASH", hash_password("shared-ui-password-1"))
+    assert security.caller("shared-ui-password-1", ApiSettings(ui_login=True)) == "password:ui"
+    assert security.caller("shared-ui-password-1", ApiSettings()) is None
+    assert security.caller("shared-ui-password-2", ApiSettings(ui_login=True)) is None
+
+
+def test_ui_login_is_on_by_default_and_can_be_turned_off(monkeypatch):
+    assert ApiSettings.from_env().ui_login
+    monkeypatch.setenv("INCLUSION_API_UI_LOGIN", "false")
+    assert not ApiSettings.from_env("INCLUSION_API_").ui_login

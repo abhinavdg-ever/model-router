@@ -1,0 +1,27 @@
+server {
+    listen 80;
+    server_tokens off;
+    client_max_body_size 20m;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+
+    root /usr/share/nginx/html;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    # The password travels in X-API-Key and is checked by the services themselves
+    location /router/ {
+        proxy_pass ${ROUTER_URL}/;
+        proxy_read_timeout 300s;
+    }
+
+    # One request can hold many patients, each a model call
+    location /inclusion/ {
+        proxy_pass ${INCLUSION_URL}/;
+        proxy_read_timeout 900s;
+    }
+}

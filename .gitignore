@@ -10,3 +10,7 @@ __pycache__/
 ._*
 # usage records (request ids, token counts)
 *.jsonl
+
+# frontend-test build output and packages
+node_modules/
+frontend-test/dist/

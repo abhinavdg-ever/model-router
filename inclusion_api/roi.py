@@ -54,7 +54,7 @@ class RoiPatient(_Camel):
 
 
 EXAMPLE = {
-    "requestType": "fhir",
+    "retrievalType": "fhir",
     "ehr": "33333333",
     "requestId": "1512394",
     "importId": "10002",
@@ -74,10 +74,10 @@ EXAMPLE = {
 EXAMPLES = {
     "fhir": {"summary": "FHIR, Cerner", "value": EXAMPLE},
     "browser": {"summary": "Browser automation, athena, Preferred Primary Care", "value": {
-        **EXAMPLE, "requestType": "browser", "ehr": "666666666",
+        **EXAMPLE, "retrievalType": "browser", "ehr": "666666666",
         "facility": {"facilityId": "22222222", "facilityName": "Preferred Primary Care"}}},
     "elation": {"summary": "Browser automation, Elation, Suvisha, client HCSC", "value": {
-        **EXAMPLE, "requestType": "browser", "ehr": "77777777", "facility": {"facilityId": "11111111", "facilityName": "Suvisha"},
+        **EXAMPLE, "retrievalType": "browser", "ehr": "77777777", "facility": {"facilityId": "11111111", "facilityName": "Suvisha"},
         "project": {"projectName": "HCSC 2026", "clientName": "HCSC"}}},
 }
 
@@ -92,20 +92,20 @@ BILLING = {"Continued Care": "Non-Billable", "Transition of Care": "Non-Billable
 
 
 class RoiRequest(_Camel):
-    request_type: RequestType | None = Field(default=None, description=(
-        "fhir or browser. The SOP folder's request_type.txt for the EHR, facility or client wins; needed only "
+    retrieval_type: RequestType | None = Field(default=None, description=(
+        "Optional: fhir or browser. The SOP folder's request_type.txt for the EHR, facility or client wins; needed only "
         "when there is none"))
     ehr: str | None = Field(default=None, description=(
         "The EHR by name (cerner, athena, elation) or EMR ID (33333333): its SOPs are applied, and the facility's when "
         "sops/<ehr>/facilities/<facilityId>/ exists. Needed when sops is empty"))
-    roi_request_type: RoiRequestType | None = Field(default=None, description=(
-        "The ROI request type (not requestType). For FHIR without dates of service in serviceNote or dateRange, the "
-        "EHR's request_types.json gives the date range: 2 or 5 years back from requestDate, or DOB to present. "
+    request_type: RoiRequestType | None = Field(default=None, description=(
+        "Optional: the ROI request type. For FHIR without dates of service in serviceNote or dateRange, the "
+        "EHR's request_types.json gives the date range: 2 or 5 years back from orderDate, or DOB to present. "
         "Not given: 5 years"))
     billing_type: Literal["Billable", "Non-Billable"] | None = Field(default=None, description=(
         "Filled in from the request type when left out"))
-    request_date: date | None = Field(default=None, examples=["2026-12-09"], description=(
-        "Date of request or order created date, YYYY-MM-DD: the date range counts back from it. Default today"))
+    order_date: date | None = Field(default=None, examples=["2026-12-09"], description=(
+        "Optional. The order created date (date of request), YYYY-MM-DD: the date range counts back from it. Default today"))
     request_id: str = Field(min_length=1, max_length=100, description="Each patient's answer is kept under "
                             "<requestId>:<patientRef>")
     import_id: str | None = None
@@ -188,7 +188,7 @@ class RoiResponse(_Camel):
     import_id: str | None = None
     chase_id: str | None = None
     source: str | None = None
-    request_type: RequestType | None = Field(default=None, description="fhir or browser, as decided for the patients")
+    retrieval_type: RequestType | None = Field(default=None, description="fhir or browser, as decided for the patients")
     ehr: str | None = None
     route_preference: str | None = None
     ok: bool = Field(description="Every patient answered")
@@ -203,9 +203,9 @@ def patient_request_id(req: RoiRequest, index: int, patient: RoiPatient) -> str:
 
 def _lines(req: RoiRequest, patient: RoiPatient) -> list[str]:
     lines = [req.service_note.strip()]
-    billing = req.billing_type or BILLING.get(req.roi_request_type or "")
-    terms = [("Billing type", billing), ("Request type", req.roi_request_type),
-             ("Date of request", req.request_date.isoformat() if req.request_date else None)]
+    billing = req.billing_type or BILLING.get(req.request_type or "")
+    terms = [("Billing type", billing), ("Request type", req.request_type),
+             ("Order date", req.order_date.isoformat() if req.order_date else None)]
     lines += [f"{label}: {value}" for label, value in terms if value]
     if req.date_range and (req.date_range.from_ or req.date_range.to):
         lines.append(f"Request date range: {req.date_range.from_ or 'open'} to {req.date_range.to or 'open'}")
@@ -231,11 +231,11 @@ def _phi(patient: RoiPatient) -> dict[str, Any]:
 def to_inclusion(req: RoiRequest, index: int, patient: RoiPatient) -> InclusionRequest:
     """One patient's request, in the form the decision takes."""
     return InclusionRequest(
-        request_type=req.request_type, request_id=patient_request_id(req, index, patient),
+        request_type=req.retrieval_type, request_id=patient_request_id(req, index, patient),
         patient_name=f"{patient.last_name.strip()}, {patient.first_name.strip()}", dob=patient.date_of_birth or None,
         service_note="\n".join(_lines(req, patient)), ehr=req.ehr, sops=req.sops, candidates=req.documents,
         facility_id=req.facility.facility_id if req.facility else None,
-        roi_request_type=req.roi_request_type, request_date=req.request_date,
+        roi_request_type=req.request_type, request_date=req.order_date,
         client=(req.project.client_id or req.project.client_name) if req.project else None,
         tabs=req.tabs, document_types=req.document_types, phi=_phi(patient) or None, model=req.model,
         restore_phi=req.restore_phi)
@@ -277,7 +277,7 @@ def to_response(req: RoiRequest, answers: list[tuple[str, RoiPatient, InclusionR
             costs.append(answer.cost.usd)
     return RoiResponse(
         request_id=req.request_id, import_id=req.import_id, chase_id=req.chase_id, source=req.source,
-        request_type=answers[0][2].request_type if answers else req.request_type, ehr=req.ehr,
+        retrieval_type=answers[0][2].request_type if answers else req.retrieval_type, ehr=req.ehr,
         route_preference=req.route_preference,
         ok=all(a.ok for _, _, a in answers),
         patients=[patient_result(rid, p, a) for rid, p, a in answers],

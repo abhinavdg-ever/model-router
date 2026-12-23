@@ -1,4 +1,4 @@
-# Both services on a VM: model-router on port 1010, inclusion-api on port 1011.
+# Both services on a VM: model-router on port 1010, inclusion-api on port 1011, the test UI on port 1012.
 #   docker compose -f docker-compose.vm.yml up -d --build
 # Settings come from .env next to this file. Plain HTTP: allow only trusted addresses in the VM's
 # network security group (Docker bypasses ufw). Behind Caddy or nginx on the same VM, set
@@ -28,4 +28,11 @@ services:
     volumes: ["./sops:/app/sops:ro"]   # add or edit SOPs here; read on each request, no restart
     ports: ["${BIND_ADDRESS:-0.0.0.0}:1011:8081"]
     depends_on: [model-router]
+    restart: unless-stopped
+
+  frontend-test:
+    build: {context: ., dockerfile: frontend-test/Dockerfile}
+    image: model-router-ui:latest
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:1012:80"]   # the test UI: http://<vm>:1012
+    depends_on: [model-router, inclusion-api]
     restart: unless-stopped

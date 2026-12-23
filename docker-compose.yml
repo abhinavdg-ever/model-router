@@ -23,3 +23,10 @@ services:
     ports: ["127.0.0.1:8081:8081"]
     depends_on: [model-router]
     restart: unless-stopped
+
+  frontend-test:
+    build: {context: ., dockerfile: frontend-test/Dockerfile}
+    image: model-router-ui:latest
+    ports: ["127.0.0.1:8090:80"]   # the test UI: http://127.0.0.1:8090
+    depends_on: [model-router, inclusion-api]
+    restart: unless-stopped

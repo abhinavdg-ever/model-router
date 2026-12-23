@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Path, Request
+from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 from model_router import ModelRouter
@@ -20,7 +21,7 @@ from router_api.settings import ApiSettings
 from router_api.usage import record, request_id_for
 from inclusion_api import roi
 from inclusion_api.decide import PatientError, decide, parse_lookback
-from inclusion_api.sop_library import NoRequestType, SopError, UnknownEhr
+from inclusion_api.sop_library import NoRequestType, SopError, SopNotFound, UnknownEhr, sop_file, sop_preview
 from inclusion_api.schemas import InclusionRequest, InclusionResponse
 from inclusion_api.router_client import RouterClient
 from inclusion_api.store import ResponseStore
@@ -80,6 +81,32 @@ def get_response(request: Request, request_id: str = Path(openapi_examples={"exa
     if found is None:
         raise HTTPException(404, "no answer under this request ID (kept in memory until the service restarts)")
     return found
+
+
+SOP_PATH = Query(min_length=1, max_length=500, examples=["33333333/generic_sop.md"],
+                 description="The path in the SOP folder, as sopDocuments gives it")
+MEDIA = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+         ".doc": "application/msword", ".json": "application/json", ".md": "text/markdown", ".txt": "text/plain"}
+
+
+@v1.get("/sops/preview", tags=["sops"], summary="An SOP file's text, as the model sees it")
+def preview_sop(path: str = SOP_PATH) -> dict:
+    try:
+        return sop_preview(path)
+    except SopNotFound:
+        raise HTTPException(404, "no such file in the SOP folder") from None
+    except SopError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@v1.get("/sops/file", tags=["sops"], summary="An SOP file as it is stored (PDF and Word open as the original)")
+def sop_original(path: str = SOP_PATH) -> FileResponse:
+    try:
+        found = sop_file(path)
+    except SopNotFound:
+        raise HTTPException(404, "no such file in the SOP folder") from None
+    return FileResponse(found, media_type=MEDIA.get(found.suffix.lower(), "application/octet-stream"),
+                        filename=found.name, content_disposition_type="inline")
 
 
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None,

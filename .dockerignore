@@ -11,3 +11,5 @@
 docs
 model_router/router_config.json
 *.zip
+**/node_modules
+frontend-test/dist

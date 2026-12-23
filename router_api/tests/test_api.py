@@ -344,3 +344,10 @@ def test_swagger_form_examples_are_accepted(client):
     r = client.post("/v1/run/files", files={k: (None, v) for k, v in form.items()}, headers={"X-API-Key": KEY})
     assert r.status_code == 200, r.json()
     assert r.json()["ok"] and r.json()["parsed"] is None
+
+
+def test_models_lists_the_config_with_prices(client):
+    r = client.get("/v1/models", headers=H)
+    assert r.status_code == 200
+    gpt = next(m for m in r.json() if m["model"] == "gpt-4o")
+    assert gpt["provider"] == "azure_openai" and gpt["input_per_1m"] > 0
