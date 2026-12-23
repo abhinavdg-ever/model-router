@@ -1,0 +1,371 @@
+{
+  "kind": "tabs",
+  "ehr": "666666666",
+  "ehr_name": "athena",
+  "facility_id": "22222222",
+  "facility_name": "Preferred Primary Care",
+  "client": null,
+  "description": "Browser tabs to open (include true) or not, for Preferred Primary Care on athenaOne.",
+  "items": [
+    {
+      "name": "Clinical Documents",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": "Annual visit, office visit and scanned documents, mammogram",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Encounter Documents",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": "Annual visit and office visit",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Encounters and Procedures",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": "Annual visit and office visit",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Inpatient Clinical Document",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Inpatient Hospital Note",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Medical Record Documents",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Mental Health Consults",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "OB Episodes",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Quick View",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": "Take demo from quick view after searching member",
+      "reason": null,
+      "instructions": "Take separately"
+    },
+    {
+      "name": "Imaging Results",
+      "category": "",
+      "include": true,
+      "loinc": [],
+      "description": "All radiology and xray reports",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Flowsheets",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "All type of bp, vitals and lab values",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Facesheet",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "One type of summary page",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Admin Documents",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Allergy List",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Getting allergy list and part of visit",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Cancer Cases",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Medications and other diagnosis codes",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Care Plan Audit",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Consult Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Referral order and medication",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Denied Medications",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Medications",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "DME Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Only orders i.e equipment orders",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Imaging Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Imaging related orders only codes given",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Inpatient Admin",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Inpatient Imaging Result",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Inpatient Lab Result",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Interpretation Documents",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "EKG",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Lab Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Lab orders only codes given",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Lab Results",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "All lab values and blood tests",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Letters",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "All type of Letters and summary pages",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Medication List",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Medications",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Order Groups",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Orders includes medications, problem list one type of summary",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Other Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "only codes given",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Patient Cases",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "case discussion with member(few medical history given)",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Patient Photo ID",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Patient Primary Insurance Card",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Phone Messages",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Phone Messages",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Physician Authorizations",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Authorizations but it includes progress notes (we are getting few details in progress notes)",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Prescription Documents",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Medications",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Procedure Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": null,
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Surgical Orders",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "codes and medications given",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Vaccination History",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Vaccine records",
+      "reason": null,
+      "instructions": null
+    },
+    {
+      "name": "Vaccination Records",
+      "category": "",
+      "include": false,
+      "loinc": [],
+      "description": "Vaccine records",
+      "reason": null,
+      "instructions": null
+    }
+  ]
+}

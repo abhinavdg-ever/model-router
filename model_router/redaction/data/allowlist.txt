@@ -405,3 +405,8 @@ urgent
 inpatient
 outpatient
 telehealth
+# --- records-system tabs and menus (a line of several words allows that phrase only)
+quick view
+flowsheets
+flowsheet
+facesheet

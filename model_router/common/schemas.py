@@ -24,6 +24,8 @@ REQUEST_FIELDS: dict[str, str] = {
     "phone": "phone",
     "mobile": "phone",
     "email": "email",
+    "othernames": "other_names",
+    "other": "other",
 }
 
 

@@ -1,141 +1,110 @@
 # inclusion_api
 
-Give it the request type, the service note and one or more SOPs; it returns which documents to retrieve
-(inclusion) and which not (exclusion), each with its dates of service (DOS), the reason and the SOP section
-it rests on.
+One POST: send the ROI request as the intake system has it, and get back, for each patient, the documents to
+retrieve: LOINC codes (FHIR) or tabs (browser automation), special instructions and dates of service.
 
-| `request_type` | You may also pass | You get |
-| --- | --- | --- |
-| `fhir` | `candidates`: documents on hand | Rows of document type, LOINC code, DOS and `files`, limited to `candidates` when passed |
-| `browser` | `tabs`: the tabs in the UI | Rows of document type, `tab_name` and DOS, limited to `tabs` when passed |
+```
+intake system --POST /v1/inclusion-exclusion--> inclusion_api --POST /v1/run--> router_api --> Azure OpenAI
+                                                (SOP folder,                     (redaction,
+                                                 FHIR or browser)                 tokens and cost)
+```
 
-Pass the documents you have on hand and every one comes back in exactly one place:
-included, excluded, unassigned or conflicting. Answers, with their tokens and cost, can be fetched again by request ID.
-
-It is a separate service from `router_api` (own port, own keys and passwords) and calls the models
-through `model_router`, so the patient's details are removed before anything leaves the machine.
+- The EHR, facility and client in the request pick the SOPs from the `sops/` folder, and whether the records
+  are pulled by FHIR or by browser automation.
+- Every model call goes through `router_api` (`INCLUSION_API_ROUTER_URL`). The patient's details are removed
+  there before anything is sent, and the tokens and cost are kept there under the patient's request ID.
+- The model is `INCLUSION_API_MODEL` (default `gpt-4o`); a request may name another in `model`.
 
 How to run it (Windows, macOS/Linux, Docker, VM): [docker/inclusion-api/README.md](../docker/inclusion-api/README.md).
 
 ## Request
 
-`POST /v1/inclusion-exclusion`, header `X-API-Key: <API key or access password>`:
-
-```json
-{
-  "request_type": "fhir",
-  "request_id": "REQ-2026-000123",
-  "patient_name": "Maria J. Gonzalez",
-  "dob": "03/14/1980",
-  "service_note": "Get all medical records for Maria Gonzalez for DOS 01/01/2026 - 12/31/2026. Measure: CDC.",
-  "sops": [
-    {"title": "CDC SOP v3", "content": "2.1 Include laboratory results showing HbA1c. 4.1 Exclude billing statements. 4.2 Exclude records outside the DOS range."},
-    {"title": "General retrieval SOP", "content": "1.1 Exclude fax cover sheets and duplicates."}
-  ],
-  "candidates": [
-    {"id": "DocumentReference/101", "title": "Lab report - HbA1c", "date": "2026-10-02"},
-    {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"},
-    {"id": "DocumentReference/103", "title": "Fax cover sheet", "date": "2026-10-02"}
-  ]
-}
-```
-
-| Field | | |
-| --- | --- | --- |
-| `request_type` | required | `fhir` or `browser` |
-| `patient_name` | optional, recommended | Makes redaction exact; without it names are found by detection only. `First Last`, `First M. Last` or `Last, First`. Redacted wherever it appears, in any order or case |
-| `dob` | optional | Needed for SOP age rules. `YYYY-MM-DD` or `MM/DD/YYYY`. Never sent: the model gets the age (`90 or older` above 89) for SOP age rules |
-| `service_note` | required | The request. Redacted |
-| `sops` | required, 1+ | `{title, content}` each. Not redacted (keep PHI out of SOPs); cached, so repeat calls cost less |
-| `tabs` | optional, up to 500 | For `browser`: names, or `{name, description?}` when you have a UI mapping |
-| `document_types` | optional, up to 500 | All possible document types: `["Lab report", "Progress note"]` |
-| `candidates` | optional, up to 500 | The documents to choose from: names, or `{id, title, date?, description?}`. Without them you get document types only |
-| `request_id` | optional | Your id (or send an `X-Request-ID` header). Generated when missing. `GET /v1/inclusion-exclusion/{request_id}` returns the answer |
-| `phi` | optional | Other identifiers to redact: `mrn`, `phone`, `email`, `other_names` (a guardian, say) |
-| `model` | optional | Deployment; default `INCLUSION_API_MODEL`, else `gpt-4o` |
-| `restore_phi` | `false` | Put real names back into the reasons |
-
-With files instead: `POST /v1/inclusion-exclusion/files`, a form with `request_type`,
-`service_note` (or `service_note_file`), one `sops` file per SOP (PDF, DOCX or text), and optionally
-`patient_name`, `dob`, `candidates` or `tabs` (JSON text), `request_id`, `phi` (JSON text), `model`.
-
 ```bash
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/files -H "X-API-Key: $KEY" \
-  -F request_type=fhir -F "patient_name=Maria J. Gonzalez" -F dob=1980-03-14 -F request_id=REQ-2026-000123 \
-  -F "service_note=Get all medical records for Maria Gonzalez for DOS 01/01/2026 - 12/31/2026." \
-  -F sops=@cdc_sop.pdf -F sops=@general_sop.docx -F candidates=@candidates.json
+curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Content-Type: application/json" -d '{
+  "requestId": "1512394", "chaseId": "10402", "source": "ROI",
+  "ehr": "33333333",
+  "facility": {"facilityId": "22222227", "facilityName": "Copper Queen"},
+  "project": {"projectName": "Project A 2026", "clientName": "Client A"},
+  "patients": [{"patientRef": "P2", "patientId": "MRN-0002", "firstName": "TEST", "lastName": "PATIENT 2",
+                "dateOfBirth": "1958-05-18", "memberId": "MBR-0002",
+                "datesOfService": ["2025-01-10", "2025-04-09"], "specialInstructions": ""}],
+  "serviceNote": "All medical records from 1/1/2025 through 2026 YTD",
+  "dateRange": {"from": "2025-01-01", "to": "2026-12-09"}
+}'
 ```
+
+| Field | |
+|---|---|
+| `ehr` | EHR ID (`33333333`), or a name from its `aliases.txt` (`cerner`) |
+| `facility.facilityId` | adds that facility's SOPs when it has a folder |
+| `project.clientId` / `clientName` | adds that client's SOPs at the facility when it has a folder |
+| `patients` | 1 to 50; each is answered separately, under request ID `<requestId>:<patientRef>` |
+| `serviceNote`, `dateRange` | what is asked for; `dateRange` wins over the note's wording ("YTD") |
+| `billingType`, `roiRequestType`, `requestDate` | optional: the SOP date-range matrix terms (Billable, Attorney, date of request) |
+| `requestType` | optional: `fhir` or `browser`, used only where no SOP folder sets it |
+| `model` | optional: another deployment than `INCLUSION_API_MODEL` |
+| `sops` | optional: extra SOPs as `{title, content}`, applied after the folder's |
+
+Names, DOB, patient ID and member ID are redacted before the model call; the model gets the age.
 
 ## Response
 
-```json
-{
-  "request_id": "REQ-2026-000123",
-  "ok": true,
-  "request_type": "fhir",
-  "dos": {"from": "2026-01-01", "to": "2026-12-31"},
-  "dos_list": null,
-  "dos_source": "service_note",
-  "summary": {"included": ["Laboratory results showing HbA1c"], "excluded": ["Billing statements"]},
-  "inclusion": [
-    {"document_type": "Laboratory results showing HbA1c",
-     "loinc": {"code": "4548-4", "name": "Hemoglobin A1c/Hemoglobin.total in Blood", "source": "model"},
-     "dos": {"from": "2026-01-01", "to": "2026-12-31"}, "dos_list": null,
-     "files": ["DocumentReference/101"], "reason": "...", "sop_reference": "CDC SOP v3, 2.1"}
-  ],
-  "exclusion": [
-    {"document_type": "Billing statements", "loinc": null, "files": ["DocumentReference/102"], "...": "..."}
-  ],
-  "needs_review": [],
-  "unassigned_ids": [],
-  "conflicting_ids": [],
-  "model": "gpt-4o",
-  "usage": {"input_tokens": 1120, "output_tokens": 270, "total_tokens": 1390, "...": 0},
-  "cost": {"usd": 0.0055},
-  "redaction": {"counts": {"name": 2}, "sent_text": "Patient: [NAME_1], age 46 as of 2026-12-22\n\nService note:\nGet all medical records for [NAME_1] ..."},
-  "error": null
-}
-```
-
-For `browser`, a row has `tab_name` in place of `loinc` and `files`:
+Per patient, `documents` is the list to retrieve:
 
 ```json
-{"document_type": "Lab results", "tab_name": "Lab Results", "dos": {"from": "2026-01-01", "to": "2026-12-31"},
- "dos_list": null, "reason": "...", "sop_reference": "CDC SOP v3, 2.1"}
+{"documentType": "Electrocardiogram-EKG", "loincCodes": ["11524-6"], "tabs": [],
+ "specialInstructions": "Most recent 1 only", "dosFrom": "2025-01-01", "dosTo": "2026-12-09", "dosSpecificDates": []}
 ```
 
-- **Rows**: one per document type and LOINC code, or per document type and tab. A type with two codes or tabs
-  has two rows.
-- **Names**: with `candidates`, the answer is in terms of your candidates, also when `document_types` is given
-  too. With only `document_types`, it uses those names. With neither, generic names from the SOP.
-- **`summary`** is the short answer: the document types included and excluded, names only.
-- **Limits**: when `candidates`, `tabs` or `document_types` is passed, rows only come from those lists. Anything else the
-  SOPs name is left out. Without `candidates` or `tabs`, every type is returned, with `files` empty or
-  `tab_name` null.
-- **DOS**: a range in `dos`, or separate dates in `dos_list`; the other one is null. At the top it is what the
-  note asks for; on a row it is what applies to that kind of document, which an SOP may narrow.
-- **`redaction.sent_text`** is the exact request text sent to the model. The SOPs (not redacted) and the fixed
-  instructions are sent with it but not shown. It is stored in memory with the answer.
-- **No dates in the note**: `dos_source` says where the DOS came from. Dates in the note always win
-  (`service_note`); then the years set for the request type in `INCLUSION_API_LOOKBACK_YEARS`, back from
-  today (`request_type`); then a look-back rule in the SOP (`sop`). Otherwise the DOS is empty (`none`) and
-  `needs_review` asks for it.
-- **LOINC codes**: `source: "sop"` means the code is written in your SOP, note or document list. `"model"` means
-  the model suggested it: check it before relying on it. Codes with a wrong format or check digit are
-  dropped. List the codes in the SOP for the most reliable result.
-- A tab holding both wanted and unwanted documents is opened.
-- `needs_review`: questions the SOPs leave open, such as a service note asking for something an SOP
-  excludes. Route these to a person.
-- `unassigned_ids`: candidates, tabs or document types no rule covered. `conflicting_ids`: candidates or document types the model put in both
-  lists; they are removed from both. Both need a person.
-- `ok: false` with `error.kind` when the model call fails (`not_deployed`, `rate_limited`, `format`, ...);
-  the lists are then empty and the HTTP status is still 200. 422 means the request itself was wrong
-  (missing request_type, an unreadable dob, no SOP).
+- FHIR: `loincCodes` (from the EHR's `document_types.json` where the type is there), `tabs` empty.
+- Browser: `tabs` to open, `loincCodes` empty.
+- `inclusion` and `exclusion` hold every decision with its reason and SOP reference; `needsReview` the
+  questions the SOPs leave open; `usage` and `cost` the model call. `totalUsage` and `totalCost` add up all
+  patients.
+
+## SOP folder
+
+SOPs can live in the `sops/` folder at the top of the repo instead of being sent with each request:
+
+```
+sops/general/                                     every request that names an EHR
+sops/33333333/                                    EHR ID 33333333 (Cerner); aliases.txt: cerner
+sops/33333333/document_types.json                 its document-type master: names, LOINC codes, sop_excluded
+sops/33333333/facilities/22222227/                Copper Queen Community Hospital
+sops/666666666/facilities/22222222/tabs.json      athena, Preferred Primary Care: tabs to open or not
+sops/77777777/facilities/11111111/clients/hcsc/   Elation (dummy ID), Suvisha (dummy ID), client HCSC
+```
+
+Drop in `.md`, `.txt`, `.pdf` or `.docx` files. They apply from the general to the specific (general, EHR,
+facility, client), and where they differ the later one wins. A new folder is a new EHR (named by its EHR ID, with its names in `aliases.txt`), facility or client;
+a client folder is `project.clientId`, or `project.clientName` in lower case with dashes. Files are read on each request, so no
+restart is needed; Docker mounts `./sops`, so no rebuild either. `INCLUSION_API_SOP_DIR` points elsewhere.
+
+`document_types.json` (FHIR) and `tabs.json` (browser) have one format, and can sit at the EHR, facility or
+client level (the most specific one wins):
+
+```json
+{"kind": "document_types", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
+ "facility_name": null, "client": null, "description": "...",
+ "items": [{"name": "History and Physical", "category": "History & Physical", "include": true,
+            "loinc": ["34117-2"], "description": null, "reason": null, "instructions": null}]}
+```
+
+`kind` is `tabs` for a tab list. Every included item gets a row; the model sets its dates and special
+instructions. Items with `include: false` are excluded without the model, with their `reason`. `loinc`
+(FHIR) gives the codes; `description` and `instructions` (e.g. "Take separately") go to the model.
+
+`request_type.txt` (`fhir` or `browser`) in the EHR, facility or client folder decides how records are retrieved
+there; the most specific one wins, also over the request's `requestType`, which is needed only where no folder
+sets one. Each patient's `documents` lists what to retrieve, one entry per document type: `loincCodes` (FHIR)
+or `tabs` (browser), `specialInstructions`, `dosFrom`, `dosTo`, `dosSpecificDates`.
+
+For a browser request without `tabs`, the tabs come from `tabs.json`.
 
 ## Get an answer again by request ID
 
 ```bash
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: $KEY"
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/1512394:P2 -H "X-API-Key: $KEY"
 ```
 
 Returns the same body the POST returned, including `usage` and `cost` for that call. When several
@@ -161,9 +130,8 @@ deployed, use the model-router service (`GET /v1/deployments/{model}`).
 
 | Method | Route | |
 | --- | --- | --- |
-| POST | `/v1/inclusion-exclusion` | JSON request above. Returns the answer with `request_id`, usage and cost |
-| POST | `/v1/inclusion-exclusion/files` | Same, as a form with SOP files (PDF, DOCX, text) |
-| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for that request ID, with tokens and cost |
+| POST | `/v1/inclusion-exclusion` | The ROI request above. One answer per patient |
+| GET | `/v1/inclusion-exclusion/{request_id}` | One patient's answer again, by `<requestId>:<patientRef>` |
 | GET | `/v1/connection` | Can the Azure endpoint be reached |
 | GET | `/health` | Liveness, no login |
 | GET | `/docs` | Swagger, behind a login |
@@ -193,12 +161,15 @@ claude-sonnet-4-5) for long or conflicting SOPs.
 | --- | --- | --- |
 | `INCLUSION_API_KEYS` | | API keys for systems, comma-separated, 24+ characters |
 | `INCLUSION_API_PASSWORDS` | | Access passwords for people (hashes): `python -m router_api.passwords new <label> --service inclusion-api` |
+| `INCLUSION_API_ROUTER_URL` | none | router_api's address, e.g. `http://127.0.0.1:8080`; every model call goes there. Unset: the model router runs inside this service |
+| `INCLUSION_API_ROUTER_KEY` | | One of router_api's API keys (`MODEL_ROUTER_API_KEYS`) |
+| `INCLUSION_API_ROUTER_TIMEOUT_S` | `300` | |
 | `INCLUSION_API_MODEL` | `gpt-4o` | Default deployment |
+| `INCLUSION_API_SOP_DIR` | `sops/` | The SOP folder |
 | `INCLUSION_API_LOOKBACK_YEARS` | none | Years to look back by request type when the note has no dates: `fhir=<years>,browser=<years>` |
 | `INCLUSION_API_USAGE_LOG` | none | File to append one usage line per call to (no patient data) |
 | `INCLUSION_API_HOST` / `_PORT` | `127.0.0.1` / `8081` | |
 | `INCLUSION_API_DOCS` | `true` | Swagger at `/docs` behind a login |
-| `INCLUSION_API_MAX_FILE_MB` / `_MAX_FILES` | `10` / `20` | Upload limits |
 | `INCLUSION_API_CORS` | none | Origins for browser apps |
 
 At least one key or password is required. Azure settings are shared with `model_router`.

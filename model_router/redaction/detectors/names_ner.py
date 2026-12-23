@@ -104,4 +104,6 @@ class NamesNerDetector:
             return False   # a single common word such as Email or Plan is not a name on spaCy's word alone
         if value.isupper() and len(value.replace(" ", "")) <= 4:
             return False
+        if " ".join(t.strip(".'’").lower() for t in tokens) in self.allow:
+            return False   # an allowed phrase such as Quick View, whose words alone may be names
         return not all(t.strip(".'’").lower() in self.allow for t in tokens)

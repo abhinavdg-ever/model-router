@@ -18,5 +18,8 @@ services:
     environment:
       INCLUSION_API_HOST: 0.0.0.0
       INCLUSION_API_PORT: "8081"
+      INCLUSION_API_ROUTER_URL: http://model-router:8080   # model calls go through the model router
+    volumes: ["./sops:/app/sops:ro"]   # add or edit SOPs here; read on each request, no restart
     ports: ["127.0.0.1:8081:8081"]
+    depends_on: [model-router]
     restart: unless-stopped

@@ -249,39 +249,38 @@ generated one. A call that reaches the model returns 200 with `ok` and `error.ki
 
 ## 6. Inclusion/exclusion API
 
-A separate service: send the request type, the service note and one or more SOPs; get back which documents
-to retrieve and which not, each with its dates of service, reason and SOP section. `fhir` requests get files
-and LOINC codes; `browser` requests get the tabs to open.
+A separate service with one POST: the ROI request in, the documents to retrieve for each patient out. Its model
+calls go through the model-router service (`INCLUSION_API_ROUTER_URL`), which redacts and keeps tokens and cost.
 
 ```bash
-python -m inclusion_api         # reads .env; http://127.0.0.1:8081/docs
+python -m router_api            # port 8080
+python -m inclusion_api         # port 8081; http://127.0.0.1:8081/docs
 ```
 
 `request.json`:
 
 ```json
 {
-  "request_type": "fhir",
-  "request_id": "REQ-2026-000123",
-  "patient_name": "Maria J. Gonzalez",
-  "dob": "1980-03-14",
-  "service_note": "Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026. Measure: CDC.",
-  "sops": [{"title": "CDC SOP v3", "content": "2.1 Include lab results showing HbA1c. 4.1 Exclude billing statements."},
-           {"title": "General retrieval SOP", "content": "1.1 Exclude fax cover sheets."}],
-  "candidates": [{"id": "DocumentReference/101", "title": "Lab report - HbA1c", "date": "2026-10-02"},
-                 {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}]
+  "requestId": "1512394", "chaseId": "10402", "source": "ROI",
+  "ehr": "33333333",
+  "facility": {"facilityId": "22222227", "facilityName": "Copper Queen"},
+  "project": {"projectName": "Project A 2026", "clientName": "Client A"},
+  "patients": [{"patientRef": "P2", "patientId": "MRN-0002", "firstName": "TEST", "lastName": "PATIENT 2",
+                "dateOfBirth": "1958-05-18", "memberId": "MBR-0002", "specialInstructions": ""}],
+  "serviceNote": "Most recent EKG and all office visits from 1/1/2025 through 2026 YTD",
+  "dateRange": {"from": "2025-01-01", "to": "2026-12-09"}
 }
 ```
 
 ```bash
 curl http://127.0.0.1:8081/v1/inclusion-exclusion -H "X-API-Key: $KEY" -H "Content-Type: application/json" --data @request.json
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: $KEY"   # the answer again, with tokens and cost
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/1512394:P2 -H "X-API-Key: $KEY"   # one patient's answer again
 ```
 
-- Returns `inclusion` and `exclusion` (rows with document type, DOS, and LOINC code and files or tab name), the redacted text sent, `needs_review` questions, and
-  `unassigned_ids` / `conflicting_ids` for anything that needs a person.
-- `patient_name` and `dob` are optional but recommended. They are removed before sending; the model sees `[NAME_1], age 46`.
-- SOPs can be uploaded as PDF or DOCX on `/v1/inclusion-exclusion/files`.
+Each patient's `documents` is the list to retrieve: `documentType`, `loincCodes` (FHIR) or `tabs` (browser),
+`specialInstructions` (e.g. "Most recent 1 only"), `dosFrom`, `dosTo`, `dosSpecificDates`. The EHR, facility
+and client pick the SOPs in `sops/` and whether it is FHIR or browser. `inclusion` and `exclusion` hold every
+decision with its reason; `needsReview` the questions a person should answer.
 
 Full reference: [inclusion_api/README.md](inclusion_api/README.md).
 
@@ -309,9 +308,8 @@ Swagger at `/docs` (login: any username, key or password as the password). `/hea
 
 | Method | Route | |
 | --- | --- | --- |
-| POST | `/v1/inclusion-exclusion` | JSON: `request_type`, `service_note`, `sops` (1+), `candidates` or `tabs`, `patient_name`, `dob`, `request_id`. Returns files and LOINC codes or tabs, DOS, usage and cost |
-| POST | `/v1/inclusion-exclusion/files` | Same, as a form with SOP files (PDF, DOCX, text) |
-| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for that request ID, with its tokens and cost |
+| POST | `/v1/inclusion-exclusion` | The ROI request: `ehr`, `facility`, `project`, `patients`, `serviceNote`, `dateRange`, ... Returns per patient the documents with LOINC codes or tabs, special instructions and DOS |
+| GET | `/v1/inclusion-exclusion/{request_id}` | One patient's answer again (`<requestId>:<patientRef>`), with its tokens and cost |
 | GET | `/v1/connection` | Can the Azure endpoint be reached? No model call |
 
 Details: [router_api/README.md](router_api/README.md), [inclusion_api/README.md](inclusion_api/README.md).

@@ -1,0 +1,83 @@
+{
+  "kind": "tabs",
+  "ehr": "77777777",
+  "ehr_name": "Elation",
+  "facility_id": "11111111",
+  "facility_name": "Suvisha",
+  "client": "HCSC",
+  "description": "HCSC 2026 at Suvisha.",
+  "items": [
+    {
+      "name": "Visit Notes",
+      "category": "Visit notes",
+      "include": true,
+      "loinc": [],
+      "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
+      "reason": null,
+      "instructions": "Take: Annual Comprehensive Review Visit Note, Telehealth Visit, Progress Note, Provider Note, ED, MA Note, Dietitian Note. Leave out titles with: Form, Order, Authorization, Request, Instruction."
+    },
+    {
+      "name": "Hospital Reports",
+      "category": "Reports",
+      "include": true,
+      "loinc": [],
+      "description": "Reports > Hospital Reports",
+      "reason": null,
+      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+    },
+    {
+      "name": "Imaging Reports",
+      "category": "Reports",
+      "include": true,
+      "loinc": [],
+      "description": "Reports > Imaging Reports",
+      "reason": null,
+      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+    },
+    {
+      "name": "Consult Reports",
+      "category": "Reports",
+      "include": true,
+      "loinc": [],
+      "description": "Reports > Consult Reports",
+      "reason": null,
+      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+    },
+    {
+      "name": "Lab Reports",
+      "category": "Reports",
+      "include": true,
+      "loinc": [],
+      "description": "Reports > Lab Reports",
+      "reason": null,
+      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+    },
+    {
+      "name": "Cardiac Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Cardiac Reports",
+      "reason": "Not in HCSC's include list",
+      "instructions": null
+    },
+    {
+      "name": "Pulmonary Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Pulmonary Reports",
+      "reason": "Not in HCSC's include list",
+      "instructions": null
+    },
+    {
+      "name": "Procedure Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Procedure Reports",
+      "reason": "Not in HCSC's include list",
+      "instructions": null
+    }
+  ]
+}

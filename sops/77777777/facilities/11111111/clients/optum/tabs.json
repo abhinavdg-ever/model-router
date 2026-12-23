@@ -1,0 +1,74 @@
+{
+  "kind": "tabs",
+  "ehr": "77777777",
+  "ehr_name": "Elation",
+  "facility_id": "11111111",
+  "facility_name": "Suvisha",
+  "client": "Optum",
+  "description": "Optum 2025 at Suvisha.",
+  "items": [
+    {
+      "name": "Visit Notes",
+      "category": "Visit notes",
+      "include": true,
+      "loinc": [],
+      "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
+      "reason": null,
+      "instructions": "Visit notes only: Progress Note, Provider Note, ED. Leave out non-visit documents."
+    },
+    {
+      "name": "Imaging Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Imaging Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    },
+    {
+      "name": "Cardiac Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Cardiac Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    },
+    {
+      "name": "Pulmonary Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Pulmonary Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    },
+    {
+      "name": "Consult Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Consult Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    },
+    {
+      "name": "Procedure Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Procedure Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    },
+    {
+      "name": "Hospital Reports",
+      "category": "Reports",
+      "include": false,
+      "loinc": [],
+      "description": "Reports > Hospital Reports",
+      "reason": "Non-visit: excluded for Optum",
+      "instructions": null
+    }
+  ]
+}

@@ -19,6 +19,8 @@ RUN pip install -r inclusion_api/requirements.txt "azure-identity==1.*" \
 COPY model_router model_router
 COPY router_api router_api
 COPY inclusion_api inclusion_api
+# The SOP folder; docker compose mounts ./sops over it, so SOPs can be added without a rebuild
+COPY sops sops
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
  && mkdir /data && chown 10001 /data
@@ -26,7 +28,8 @@ USER 10001
 
 ENV MODEL_ROUTER_CONFIG=/app/model_router/router_config.example.json \
     INCLUSION_API_HOST=0.0.0.0 \
-    INCLUSION_API_PORT=8081
+    INCLUSION_API_PORT=8081 \
+    INCLUSION_API_SOP_DIR=/app/sops
 
 EXPOSE 8081
 

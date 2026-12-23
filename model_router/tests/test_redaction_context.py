@@ -170,3 +170,8 @@ def test_spacy_lone_word_is_not_a_name(redactor, text):
 
 def test_spacy_lone_listed_name_still_counts(redactor):
     assert kinds(NamesNerDetector(), "Gonzalez") == [("name", "Gonzalez")]
+
+
+def test_an_allowed_phrase_is_kept_but_its_words_still_count_as_names(redactor):
+    from model_router.tests.conftest import redact
+    assert redact(redactor, "T9 | Quick View | Take demo") == "T9 | Quick View | Take demo"

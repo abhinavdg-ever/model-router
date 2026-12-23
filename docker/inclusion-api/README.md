@@ -195,23 +195,22 @@ az acr login --name <registry> && docker pull <registry>.azurecr.io/inclusion-ap
 
 ## 7. Use it
 
+The service calls the model router for every model call: run the model-router service too, and set
+`INCLUSION_API_ROUTER_URL` (e.g. `http://127.0.0.1:8080`; Docker compose sets `http://model-router:8080`)
+and `INCLUSION_API_ROUTER_KEY` (one of `MODEL_ROUTER_API_KEYS`) in `.env`.
+
 Write the request to a file, `request.json` (avoids quoting differences between shells):
 
 ```json
 {
-  "request_type": "fhir",
-  "request_id": "REQ-2026-000123",
-  "patient_name": "Maria J. Gonzalez",
-  "dob": "1980-03-14",
-  "service_note": "Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026. Measure: CDC.",
-  "sops": [
-    {"title": "CDC SOP v3", "content": "2.1 Include lab results showing HbA1c. 4.1 Exclude billing statements. 4.2 Exclude records outside the DOS range."},
-    {"title": "General retrieval SOP", "content": "1.1 Exclude fax cover sheets and duplicates."}
-  ],
-  "candidates": [
-    {"id": "DocumentReference/101", "title": "Lab report - HbA1c", "date": "2026-10-02"},
-    {"id": "DocumentReference/102", "title": "Billing statement", "date": "2026-10-02"}
-  ]
+  "requestId": "1512394", "chaseId": "10402", "source": "ROI",
+  "ehr": "33333333",
+  "facility": {"facilityId": "22222227", "facilityName": "Copper Queen"},
+  "project": {"projectName": "Project A 2026", "clientName": "Client A"},
+  "patients": [{"patientRef": "P2", "patientId": "MRN-0002", "firstName": "TEST", "lastName": "PATIENT 2",
+                "dateOfBirth": "1958-05-18", "memberId": "MBR-0002", "specialInstructions": ""}],
+  "serviceNote": "Most recent EKG and all office visits from 1/1/2025 through 2026 YTD",
+  "dateRange": {"from": "2025-01-01", "to": "2026-12-09"}
 }
 ```
 
@@ -226,21 +225,15 @@ $h = @{ "X-API-Key" = "<key or access password>" }
 Invoke-RestMethod http://127.0.0.1:8081/v1/inclusion-exclusion -Method Post -Headers $h -ContentType "application/json" -InFile request.json
 ```
 
-SOPs as files (PDF, DOCX or text), candidates as JSON text:
-
-```bash
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/files -H "X-API-Key: <key or access password>" -F request_type=fhir -F "patient_name=Maria J. Gonzalez" -F dob=1980-03-14 -F request_id=REQ-2026-000123 -F sops=@cdc_sop.pdf -F sops=@general_sop.docx -F "service_note=Get all medical records for Maria Gonzalez, DOS 01/01/2026 - 12/31/2026." -F candidates=@candidates.json
-```
-
-The answer gives `inclusion` and `exclusion` rows: document type, dates of service, and LOINC code and files
-(`fhir`) or tab name (`browser`). It also has the redacted text that was sent, plus `needs_review`,
-`unassigned_ids` and `conflicting_ids` for a person to look at. The patient name and DOB are removed
-before sending; the model gets the age instead of the DOB.
+Each patient's `documents` is the list to retrieve: `documentType`, `loincCodes` (FHIR) or `tabs` (browser),
+`specialInstructions` (e.g. "Most recent 1 only"), `dosFrom`, `dosTo`, `dosSpecificDates`. The EHR, facility
+and client pick the SOPs in `sops/` and whether it is FHIR or browser. `inclusion` and `exclusion` hold every
+decision with its reason; `needsReview` the questions a person should answer.
 
 **Get the answer again, with its tokens and cost:**
 
 ```bash
-curl http://127.0.0.1:8081/v1/inclusion-exclusion/REQ-2026-000123 -H "X-API-Key: <key or access password>"
+curl http://127.0.0.1:8081/v1/inclusion-exclusion/1512394:P2 -H "X-API-Key: <key or access password>"
 ```
 
 Same body as the POST returned: the lists, `usage` (input, output, total tokens) and `cost`. Several
@@ -267,9 +260,8 @@ Without Docker, set `INCLUSION_API_USAGE_LOG=usage.jsonl` in `.env`. Fields and 
 
 | Method | Route | |
 | --- | --- | --- |
-| POST | `/v1/inclusion-exclusion` | JSON request |
-| POST | `/v1/inclusion-exclusion/files` | Form with SOP files |
-| GET | `/v1/inclusion-exclusion/{request_id}` | The answer for a request ID, with tokens and cost |
+| POST | `/v1/inclusion-exclusion` | The ROI request; one answer per patient |
+| GET | `/v1/inclusion-exclusion/{request_id}` | One patient's answer (`<requestId>:<patientRef>`), with tokens and cost |
 | GET | `/v1/connection` | Azure endpoint reachable |
 
 ## 8. Problems

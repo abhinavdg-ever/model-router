@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from model_router import Cost, Doc, ErrorInfo, Usage
 
@@ -49,8 +49,9 @@ EXAMPLES = {
 class InclusionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    request_type: RequestType = Field(description=(
-        "fhir: files and LOINC codes. browser: tabs to open, or document types when no tabs are given"))
+    request_type: RequestType | None = Field(default=None, description=(
+        "fhir: files and LOINC codes. browser: tabs to open, or document types when no tabs are given. The SOP "
+        "folder's request_type.txt for the EHR, facility or client wins; needed when there is none"))
 
     request_id: str | None = Field(default=None, description=(
         "Your id for this request (or send X-Request-ID); generated when omitted. Tokens and cost are kept "
@@ -60,7 +61,17 @@ class InclusionRequest(BaseModel):
     dob: str | None = Field(default=None, min_length=1, description=(
         "Optional; needed for SOP age rules. YYYY-MM-DD or MM/DD/YYYY. Never sent: the model gets the age instead (90 or older above 89)"))
     service_note: str = Field(description="What is being asked for. Redacted before the model sees it")
-    sops: list[Doc] = Field(min_length=1, description="One or more SOPs to apply. Not redacted (keep PHI out), cached")
+    ehr: str | None = Field(default=None, examples=["cerner"], description=(
+        "The EHR the records come from, by name (cerner, athena, elation) or EMR ID (33333333): the SOPs in sops/general/ "
+        "and sops/<ehr>/ are applied, before any given in sops"))
+    facility_id: str | None = Field(default=None, examples=["22222227"], description=(
+        "Hospital or facility ID: its SOPs (sops/<ehr>/facilities/<id>/) are applied after the EHR's, when there "
+        "is such a folder"))
+    client: str | None = Field(default=None, examples=["Client A"], description=(
+        "Client ID or name: its SOPs (sops/<ehr>/facilities/<facility_id>/clients/<client>/) are applied last, "
+        "when there is such a folder"))
+    sops: list[Doc] = Field(default=[], description=(
+        "SOPs to apply, after the EHR's. Needed when ehr is not given. Not redacted (keep PHI out), cached"))
     candidates: list[str | Candidate] = Field(default=[], max_length=500, description=(
         "Documents to choose from, as names or {id, title, date, description}. Given: the answer is limited to these "
         "and uses their names, even when document_types is given too. "
@@ -76,6 +87,12 @@ class InclusionRequest(BaseModel):
     model: str | None = Field(default=None, description="Deployment; default INCLUSION_API_MODEL or gpt-4o")
     restore_phi: bool = Field(default=False, description="Put real values back into the reasons")
 
+    @model_validator(mode="after")
+    def _some_sop(self) -> "InclusionRequest":
+        if not self.sops and not self.ehr:
+            raise ValueError("give ehr (its SOPs are used) or at least one SOP in sops")
+        return self
+
     @field_validator("candidates")
     @classmethod
     def _names_to_candidates(cls, value: list[str | Candidate]) -> list[Candidate]:
@@ -86,10 +103,15 @@ class Rule(BaseModel):
     """One kind of document the SOPs say to include or to exclude for this request."""
     document_type: str = Field(description="Kind of document, in the SOP's words")
     type_label: str | None = Field(description="Label (P1, P2, ...) of the allowed document type this is; null if none")
+    type_labels: list[str] = Field(default=[], description=(
+        "Every allowed document type label (P1, P2, ...) this rule covers; empty when none is given"))
     dos_from: str | None = Field(description="Start of the date-of-service range that applies, YYYY-MM-DD, or null")
     dos_to: str | None = Field(description="End of the date-of-service range that applies, YYYY-MM-DD, or null")
     dos_dates: list[str] = Field(description="Single dates of service, YYYY-MM-DD, when dates are listed, not a range")
     reason: str = Field(description="Why, in one sentence, citing the service note or SOP")
+    special_instructions: str | None = Field(default=None, description=(
+        "A limit the SOPs or the patient's special instructions put on this kind of document, in a few words: "
+        "how many, which ones (e.g. 'Most recent 1 only', 'Signed copies only'). null when there is none"))
     decision: Literal["include", "exclude"] = Field(description="include: retrieve it. exclude: do not")
     sop_reference: str | None = Field(description="SOP title and section the reason rests on, or null")
     candidates: list[str] = Field(description="Labels (D1, D2, ...) of the listed documents this rule covers")
@@ -115,6 +137,10 @@ class Decision(BaseModel):
     dos_dates: list[str] = Field(description="The service note's single dates of service, YYYY-MM-DD, else empty")
     rules: list[Rule]
     needs_review: list[str] = Field(description="Points the SOPs do not settle, as short questions")
+    other_types: Literal["include", "exclude", "none"] = Field(default="none", description=(
+        "With 'Document types allowed': the decision for every label no rule lists, with the top-level DOS. "
+        "none without that list"))
+    other_types_reason: str | None = Field(default=None, description="Why, for those labels, citing the note or SOP")
 
 
 class FhirDecision(BaseModel):
@@ -125,6 +151,10 @@ class FhirDecision(BaseModel):
     dos_dates: list[str] = Field(description="The service note's single dates of service, YYYY-MM-DD, else empty")
     rules: list[FhirRule]
     needs_review: list[str] = Field(description="Points the SOPs do not settle, as short questions")
+    other_types: Literal["include", "exclude", "none"] = Field(default="none", description=(
+        "With 'Document types allowed': the decision for every label no rule lists, with the top-level DOS. "
+        "none without that list"))
+    other_types_reason: str | None = Field(default=None, description="Why, for those labels, citing the note or SOP")
 
 
 class LoincOut(Loinc):
@@ -145,6 +175,8 @@ class RowBase(BaseModel):
     dos: Dos | None = Field(default=None, description="Date-of-service range; null when dos_list is used")
     dos_list: list[str] | None = Field(default=None, description="Separate dates of service; null when dos is used")
     reason: str
+    special_instructions: str | None = Field(default=None, description=(
+        "A limit on this type from the SOPs or the patient's instructions, e.g. 'Most recent 1 only'"))
     sop_reference: str | None = None
 
 
@@ -170,6 +202,17 @@ class Summary(BaseModel):
     excluded: list[str] = Field(default=[], description="Document types not to retrieve")
 
 
+class RetrievalDocument(BaseModel):
+    """One document type to retrieve: what to ask the records system for, with its limits and dates."""
+    document_type: str
+    loinc_codes: list[str] = Field(default=[], description="FHIR: the LOINC codes to search; empty for browser")
+    tabs: list[str] = Field(default=[], description="Browser: the tabs to open; empty for FHIR")
+    special_instructions: str | None = Field(default=None, description="e.g. 'Most recent 1 only'")
+    dos_from: str | None = None
+    dos_to: str | None = None
+    dos_specific_dates: list[str] = Field(default=[], description="Separate dates of service, instead of a range")
+
+
 class InclusionResponse(BaseModel):
     request_id: str = Field(description="Look up tokens and cost with GET /v1/usage/{request_id}")
     ok: bool
@@ -179,6 +222,9 @@ class InclusionResponse(BaseModel):
     dos_source: DosSource = Field(default="none", description=(
         "service_note: dates in the note. request_type: years configured for this request type. sop: an SOP rule"))
     summary: Summary = Field(default=Summary(), description="The answer in short: names only")
+    documents: list[RetrievalDocument] = Field(default=[], description=(
+        "What to retrieve, one entry per document type: LOINC codes (FHIR) or tabs (browser), special "
+        "instructions and dates. inclusion and exclusion hold the detail and the reasons"))
     inclusion: list[FhirRow] | list[BrowserRow] = []
     exclusion: list[FhirRow] | list[BrowserRow] = []
     needs_review: list[str] = []
