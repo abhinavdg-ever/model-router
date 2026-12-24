@@ -22,6 +22,7 @@ from router_api.usage import record, request_id_for
 from inclusion_api import roi
 from inclusion_api.decide import PatientError, decide, parse_lookback
 from inclusion_api.bot_format import BotFormatError
+from inclusion_api.cosmos_store import CosmosConfigError, DocumentRequests, documents
 from inclusion_api.sop_library import NoRequestType, SopError, SopNotFound, UnknownEhr, document_types, sop_file, \
     sop_preview
 from inclusion_api.schemas import InclusionRequest, InclusionResponse
@@ -67,9 +68,14 @@ def inclusion_exclusion(request: Request, body: roi.RoiRequest = Body(openapi_ex
             raise HTTPException(422, f"patient {patient.patient_ref or index}: {_first_error(e)}") from None
         answers.append((one.request_id, patient, run_one(model, request, one, ROUTE)))
     try:
-        return roi.to_response(body, answers)
+        response = roi.to_response(body, answers)
     except (SopError, BotFormatError) as e:   # a bot_format.json that cannot be used: the service's to fix
         raise HTTPException(500, str(e)) from None
+    store: DocumentRequests | None = request.app.state.cosmos
+    if store is not None:
+        ids, error = store.write(documents(body, response, body.patients))
+        response.stored = roi.Stored(container=store.name, ids=ids, error=error)
+    return response
 
 
 def _first_error(error: ValidationError) -> str:
@@ -129,7 +135,7 @@ def list_document_types(ehr: str = Query(min_length=1, max_length=64, examples=[
 
 
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None,
-               remote: RouterClient | None = None) -> FastAPI:
+               remote: RouterClient | None = None, cosmos: DocumentRequests | None = None) -> FastAPI:
     if settings is None:
         load_env_file()
         settings = ApiSettings.from_env(PREFIX, port=8081)
@@ -144,4 +150,8 @@ def create_app(router: ModelRouter | None = None, settings: ApiSettings | None =
     app.state.lookback = lookback
     app.state.responses = ResponseStore()
     app.state.remote = remote if remote is not None else RouterClient.from_env(PREFIX)
+    try:
+        app.state.cosmos = cosmos if cosmos is not None else DocumentRequests.from_env()
+    except CosmosConfigError as e:
+        raise RuntimeError(str(e)) from None
     return app

@@ -191,6 +191,12 @@ class RoiPatientResult(_Camel):
         "answer failed. ID and password are always left empty"))
 
 
+class Stored(_Camel):
+    container: str
+    ids: list[str] = Field(default=[], description="The document ids written, one per patient")
+    error: str | None = Field(default=None, description="Set when a write failed; the answer is still returned")
+
+
 class RoiResponse(_Camel):
     request_id: str
     import_id: str | None = None
@@ -202,6 +208,9 @@ class RoiResponse(_Camel):
     ok: bool = Field(description="Every patient answered")
     patients: list[RoiPatientResult]
     bot_format: str | None = Field(default=None, description="The bot_format.json that shaped botPayload")
+    stored: Stored | None = Field(default=None, description=(
+        "Where the answers were written: the Cosmos container DocumentRequests, one document per patient. "
+        "null when Cosmos is not configured"))
     total_usage: Usage = Usage()
     total_cost: Cost = Cost()
 

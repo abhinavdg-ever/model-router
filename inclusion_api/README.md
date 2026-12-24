@@ -130,6 +130,28 @@ or `tabs` (browser), `specialInstructions`, `dosFrom`, `dosTo`, `dosSpecificDate
 
 For a browser request without `tabs`, the tabs come from `document_types.json`.
 
+## Cosmos DB: DocumentRequests
+
+With `INCLUSION_API_COSMOS_ENDPOINT` set, each patient's answer is upserted to the container `DocumentRequests`
+(database `RemoteDownload`), one document per patient, and the response's `stored` lists the ids written. The
+container is referenced, never created. Settings are in `.env.example` and `inclusion_api/cosmos_store.py`.
+
+- `id`: the patient's request ID (`<requestId>:<patientRef>`, with `/ \ ? #` replaced by `-`), so a retry
+  replaces the document. The partition key path (`INCLUSION_API_COSMOS_PARTITION_KEY`, default `/requestId`)
+  must match the container's; a field the document does not have takes the request ID.
+- The document: `type` (`inclusion_exclusion`), `requestId`, `patientRequestId`, `importId`, `chaseId`,
+  `source`, `ehr`, `retrievalType`, facility and client, `patientId`, `status` (`ready` or `failed`),
+  `botFormat`, `botPayload`, `updatedAt`, and the patient's answer (`documents`, `inclusion`, `exclusion`,
+  dates, `sopDocuments`, `usage`, `cost`). It holds the patient's name, DOB and MRN (the bot needs them).
+- Auth: an empty key means Azure AD. `IS_LOCAL=true` uses `az login` (on a VM it wins over the VM's own
+  identity); `IS_LOCAL=false` uses the user-assigned managed identity in
+  `INCLUSION_API_COSMOS_MANAGED_IDENTITY_CLIENT_ID`. In Docker there is no `az login`, so use the managed identity.
+  The identity needs Cosmos DB Built-in Data Contributor.
+- With CommonFrameworks_Wrappers on `PYTHONPATH`, its `native_python.cosmos_connection` makes the
+  connection; otherwise the same pattern here does (Gateway mode). Azure is first reached at the first write.
+- 408, 429 and 503 are retried. A write that still fails does not fail the request: the answer is returned
+  with `stored.error`, and the log says which.
+
 ## Get an answer again by request ID
 
 ```bash

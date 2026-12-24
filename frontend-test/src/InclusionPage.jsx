@@ -483,6 +483,11 @@ export default function InclusionPage({ models, onAuthError }) {
                 <span className={`chip ${res.ok ? "ok" : "warn"}`}>{res.ok ? "Every patient answered" : "Some patients failed"}</span>
                 {res.retrievalType && <span className="chip mono">{res.retrievalType === "fhir" ? "FHIR" : "Browser"}</span>}
                 {res.ehr && <span className="chip mono">EHR {res.ehr}</span>}
+                {res.stored && (
+                  <span className={`chip ${res.stored.error ? "warn" : "ok"}`} title={res.stored.error || res.stored.ids.join(", ")}>
+                    {res.stored.error ? `Not saved to ${res.stored.container}` : `Saved to ${res.stored.container} · ${res.stored.ids.length}`}
+                  </span>
+                )}
               </div>
               <Stats items={[["Patients", res.patients.length], ["Tokens", count(res.totalUsage?.total_tokens)], ["Cost", usd(res.totalCost?.usd)]]} />
             </div>

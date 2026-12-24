@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends antiword && rm 
 COPY model_router/requirements.txt model_router/requirements.txt
 COPY router_api/requirements.txt router_api/requirements.txt
 COPY inclusion_api/requirements.txt inclusion_api/requirements.txt
-RUN pip install -r inclusion_api/requirements.txt "azure-identity==1.*" \
+RUN pip install -r inclusion_api/requirements.txt \
  && python -m spacy download en_core_web_sm
 
 # router_api provides the shared service shell (key auth, Swagger login, file reading)
