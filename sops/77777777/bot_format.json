@@ -1,0 +1,33 @@
+{
+  "kind": "bot_format",
+  "ehr": "77777777",
+  "ehr_name": "Elation",
+  "description": "The Elation retrieval bot's JSON. Placeholders are listed in inclusion_api/bot_format.py; ID and password stay empty and are filled by the bot.",
+  "date_format": "%m/%d/%Y",
+  "template": {
+    "emr_name": "elation",
+    "url": "https://sso.app.elationemr.com/",
+    "ID": "",
+    "password": "",
+    "chase_id": "{chase_id}",
+    "patient_fname": "{first_name}",
+    "patient_lname": "{last_name}",
+    "patient_dob": "{dob}",
+    "Inclusion_Notes": [
+      "{subtypes:Visit notes}"
+    ],
+    "Inclusion_Reports": [
+      "{tabs:Reports}"
+    ],
+    "Exclusion_Keywords_Reports": [
+      "{exclude_keywords}"
+    ],
+    "TimeFrame": [],
+    "ECW_Tabs": [],
+    "Exclude_Keywords": [],
+    "DateRange": {
+      "From Date": "{dos_from}",
+      "To Date": "{dos_to}"
+    }
+  }
+}

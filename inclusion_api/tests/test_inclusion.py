@@ -243,7 +243,7 @@ def test_request_id_from_header_or_generated(client):
 def test_only_connection_one_post_get_and_sop_files(client):
     spec = client.get("/openapi.json", auth=("u", KEY)).json()
     paths = sorted((path, m) for path, ms in spec["paths"].items() for m in ms if path != PLAIN)
-    assert paths == [("/v1/connection", "get"), ("/v1/inclusion-exclusion", "post"),
+    assert paths == [("/v1/connection", "get"), ("/v1/document-types", "get"), ("/v1/inclusion-exclusion", "post"),
                      ("/v1/inclusion-exclusion/{request_id}", "get"), ("/v1/sops/file", "get"),
                      ("/v1/sops/preview", "get")]
     assert client.get("/v1/connection", headers=H).status_code == 200

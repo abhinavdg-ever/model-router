@@ -13,8 +13,8 @@ from typing import Any, get_args
 from model_router import Doc, KnownPHI, LLMResult, ModelRouter
 
 from inclusion_api.router_client import RouterClient
-from inclusion_api.sop_library import MASTER, REQUEST_TYPES_FILE, MasterType, document_master, library_sops, \
-    most_specific_source, request_type, request_types, tab_master
+from inclusion_api.sop_library import MASTER, REQUEST_TYPES_FILE, MasterType, library_sops, master as load_master, \
+    most_specific_source, request_type, request_types
 from inclusion_api.schemas import BrowserRow, Decision, Dos, FhirDecision, FhirRow, FhirRule, InclusionRequest, \
     InclusionResponse, Loinc, LoincOut, Redaction, RequestType, RetrievalDocument, Rule, Summary, Tab
 
@@ -358,7 +358,7 @@ def _other_types(decision: Any, rules: list[Rule], by_label: dict[str, str]) -> 
 
 
 def _own_tabs(rules: list[Rule], ids: dict[str, str], name_of: Any) -> list[Rule]:
-    """With tabs.json, a type named exactly like a listed tab is found in that tab, also when the rule gave none."""
+    """With a browser master, a type named exactly like a listed tab is found in that tab, also when the rule gave none."""
     by_name = {_fold(name): label for label, name in ids.items()}
     out = []
     for rule in rules:
@@ -517,6 +517,7 @@ def retrieval_documents(rows: list[FhirRow] | list[BrowserRow],
         doc = grouped.setdefault((row.document_type, row.special_instructions, dates), RetrievalDocument(
             document_type=row.document_type, special_instructions=row.special_instructions,
             subtypes=item.subtypes if item else [], instructions=item.instructions if item else None,
+            category=item.category if item else "", exclude_keywords=item.exclude_keywords if item else [],
             dos_from=dates[0], dos_to=dates[1], dos_specific_dates=list(dates[2])))
         if isinstance(row, BrowserRow):
             _add(doc.tabs, row.tab_name)
@@ -530,25 +531,29 @@ def _add(items: list[str], value: str | None) -> None:
         items.append(value)
 
 
+def _leave_out(item: MasterType) -> str | None:
+    return f"Leave out titles with: {', '.join(item.exclude_keywords)}" if item.exclude_keywords else None
+
+
 def _with_master(req: InclusionRequest, fhir: bool) -> tuple[InclusionRequest, list[MasterType]]:
-    """Without a document or tab list, the SOP folder's tabs.json (browser) or document master gives the names;
-    what it always excludes never reaches the model."""
+    """Without a document or tab list, the SOP folder's document_types.json gives the names (for a browser EHR, the
+    tabs); what it always excludes never reaches the model."""
     if not req.ehr or req.candidates or req.document_types:
         return req, []
-    tabs = [] if fhir or req.tabs else tab_master(req.ehr, req.facility_id, req.client)
+    tabs = [] if fhir or req.tabs else load_master(req.ehr, req.facility_id, req.client, tabs=True)
     if tabs:
         shown = [m for m in tabs if not m.sop_excluded]
-        listed = [Tab(name=m.document_type, description="; ".join(x for x in (m.description, m.instructions) if x) or None)
-                  for m in shown]
+        listed = [Tab(name=m.document_type, description="; ".join(x for x in (m.description, m.instructions, _leave_out(m)) if x)
+                      or None) for m in shown]
         return req.model_copy(update={"tabs": listed, "document_types": [m.document_type for m in shown]}), tabs
-    master = document_master(req.ehr, req.facility_id, req.client)
+    master = [] if req.tabs else load_master(req.ehr, req.facility_id, req.client)
     if master:
         req = req.model_copy(update={"document_types": [m.document_type for m in master if not m.sop_excluded]})
     return req, master
 
 
 def _name_master_tabs(out: InclusionResponse, master: list[MasterType]) -> None:
-    """With tabs.json a row is named after its tab, which is the document type the robot sees."""
+    """With a browser master a row is named after its tab, which is the document type the robot sees."""
     tabs = {m.document_type for m in master if m.is_tab}
     for row in [*out.inclusion, *out.exclusion]:
         if not isinstance(row, BrowserRow):

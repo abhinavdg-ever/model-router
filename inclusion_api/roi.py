@@ -14,6 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from model_router import Cost, Doc, ErrorInfo, Usage
+from inclusion_api import bot_format
+from inclusion_api.sop_library import UnknownEhr
+from inclusion_api.sop_library import bot_format as load_bot_format
 
 from inclusion_api.schemas import BrowserRow, Candidate, DosSource, FhirRow, InclusionRequest, InclusionResponse, \
     LoincOut, RequestType, Summary, Tab
@@ -150,6 +153,8 @@ class RoiDocument(_Camel):
     subtypes: list[str] = Field(default=[], description="The specific titles to search for and attach")
     special_instructions: str | None = Field(default=None, description="e.g. 'Most recent 1 only'")
     instructions: str | None = Field(default=None, description="Standing instructions for this type or tab")
+    category: str = Field(default="", description="Its group in the SOP folder, e.g. Reports")
+    exclude_keywords: list[str] = Field(default=[], description="Leave out titles with any of these words")
     dos_from: str | None = None
     dos_to: str | None = None
     dos_specific_dates: list[str] = Field(default=[], description="Separate dates of service, instead of a range")
@@ -181,6 +186,9 @@ class RoiPatientResult(_Camel):
     cost: Cost = Cost()
     redaction_counts: dict[str, int] = {}
     error: ErrorInfo | None = None
+    bot_payload: dict[str, Any] | None = Field(default=None, description=(
+        "The retrieval bot's JSON for this patient, from the EHR's bot_format.json; null when there is none or the "
+        "answer failed. ID and password are always left empty"))
 
 
 class RoiResponse(_Camel):
@@ -193,6 +201,7 @@ class RoiResponse(_Camel):
     route_preference: str | None = None
     ok: bool = Field(description="Every patient answered")
     patients: list[RoiPatientResult]
+    bot_format: str | None = Field(default=None, description="The bot_format.json that shaped botPayload")
     total_usage: Usage = Usage()
     total_cost: Cost = Cost()
 
@@ -275,10 +284,26 @@ def to_response(req: RoiRequest, answers: list[tuple[str, RoiPatient, InclusionR
         total = total + answer.usage
         if answer.cost.usd is not None:
             costs.append(answer.cost.usd)
+    results = [patient_result(rid, p, a) for rid, p, a in answers]
+    found = _bot_format(req)
+    if found:
+        fmt, source = found
+        for (_, patient, _), result in zip(answers, results):
+            if result.ok:
+                result.bot_payload = bot_format.payload(fmt, source, req=req, patient=patient, result=result)
     return RoiResponse(
         request_id=req.request_id, import_id=req.import_id, chase_id=req.chase_id, source=req.source,
+        bot_format=found[1] if found else None,
         retrieval_type=answers[0][2].request_type if answers else req.retrieval_type, ehr=req.ehr,
         route_preference=req.route_preference,
         ok=all(a.ok for _, _, a in answers),
-        patients=[patient_result(rid, p, a) for rid, p, a in answers],
+        patients=results,
         total_usage=total, total_cost=Cost(usd=round(sum(costs), 6) if costs else None))
+
+
+def _bot_format(req: RoiRequest) -> tuple[Any, str] | None:
+    client = (req.project.client_id or req.project.client_name) if req.project else None
+    try:
+        return load_bot_format(req.ehr, req.facility.facility_id if req.facility else None, client)
+    except UnknownEhr:
+        return None

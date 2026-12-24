@@ -1,0 +1,38 @@
+{
+  "kind": "bot_format",
+  "ehr": "33333333",
+  "ehr_name": "Cerner",
+  "description": "The Cerner FHIR retrieval JSON, in the same shape as the browser bots'. Inclusion_LOINC are the DocumentReference type codes to search; Title_Keywords match notes Cerner never coded; Exclusion_Documents and Exclude_Keywords are left out. No credentials: the FHIR service has its own.",
+  "date_format": "%m/%d/%Y",
+  "template": {
+    "emr_name": "cerner",
+    "retrieval_type": "fhir",
+    "chase_id": "{chase_id}",
+    "patient_fname": "{first_name}",
+    "patient_lname": "{last_name}",
+    "patient_dob": "{dob}",
+    "patient_mrn": "{mrn}",
+    "Inclusion_Documents": [
+      "{documents}"
+    ],
+    "Inclusion_LOINC": [
+      "{loinc}"
+    ],
+    "Title_Keywords": [
+      "{subtypes}"
+    ],
+    "Exclusion_Documents": [
+      "{excluded}"
+    ],
+    "Exclude_Keywords": [
+      "{exclude_keywords}"
+    ],
+    "Special_Instructions": [
+      "{special_instructions}"
+    ],
+    "DateRange": {
+      "From Date": "{dos_from}",
+      "To Date": "{dos_to}"
+    }
+  }
+}

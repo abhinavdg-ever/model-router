@@ -1,5 +1,5 @@
 {
-  "kind": "tabs",
+  "kind": "document_types",
   "ehr": "77777777",
   "ehr_name": "Elation",
   "facility_id": "11111111",
@@ -19,7 +19,8 @@
       ],
       "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
       "reason": null,
-      "instructions": "Leave out non-visit documents."
+      "instructions": "Leave out non-visit documents.",
+      "exclude_keywords": []
     },
     {
       "name": "Imaging Reports",
@@ -29,7 +30,8 @@
       "subtypes": [],
       "description": "Reports > Imaging Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Cardiac Reports",
@@ -39,7 +41,8 @@
       "subtypes": [],
       "description": "Reports > Cardiac Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Pulmonary Reports",
@@ -49,7 +52,8 @@
       "subtypes": [],
       "description": "Reports > Pulmonary Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Consult Reports",
@@ -59,7 +63,8 @@
       "subtypes": [],
       "description": "Reports > Consult Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Procedure Reports",
@@ -69,7 +74,8 @@
       "subtypes": [],
       "description": "Reports > Procedure Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Hospital Reports",
@@ -79,7 +85,8 @@
       "subtypes": [],
       "description": "Reports > Hospital Reports",
       "reason": "Non-visit: excluded for Optum",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     }
   ]
 }

@@ -217,6 +217,8 @@ class RetrievalDocument(BaseModel):
     subtypes: list[str] = Field(default=[], description="The specific titles to search for and attach, from the SOP folder")
     special_instructions: str | None = Field(default=None, description="e.g. 'Most recent 1 only'")
     instructions: str | None = Field(default=None, description="Standing instructions for this type or tab, from the SOP folder")
+    category: str = Field(default="", description="Its group in the SOP folder, e.g. Reports")
+    exclude_keywords: list[str] = Field(default=[], description="Leave out titles with any of these words")
     dos_from: str | None = None
     dos_to: str | None = None
     dos_specific_dates: list[str] = Field(default=[], description="Separate dates of service, instead of a range")

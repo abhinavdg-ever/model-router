@@ -1,5 +1,5 @@
 {
-  "kind": "tabs",
+  "kind": "document_types",
   "ehr": "77777777",
   "ehr_name": "Elation",
   "facility_id": "11111111",
@@ -23,7 +23,14 @@
       ],
       "description": "Document type filter: Visit Notes. Print each note from Action > Print.",
       "reason": null,
-      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+      "instructions": null,
+      "exclude_keywords": [
+        "Form",
+        "Order",
+        "Authorization",
+        "Request",
+        "Instruction"
+      ]
     },
     {
       "name": "Hospital Reports",
@@ -33,7 +40,14 @@
       "subtypes": [],
       "description": "Reports > Hospital Reports",
       "reason": null,
-      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+      "instructions": null,
+      "exclude_keywords": [
+        "Form",
+        "Order",
+        "Authorization",
+        "Request",
+        "Instruction"
+      ]
     },
     {
       "name": "Imaging Reports",
@@ -43,7 +57,14 @@
       "subtypes": [],
       "description": "Reports > Imaging Reports",
       "reason": null,
-      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+      "instructions": null,
+      "exclude_keywords": [
+        "Form",
+        "Order",
+        "Authorization",
+        "Request",
+        "Instruction"
+      ]
     },
     {
       "name": "Consult Reports",
@@ -53,7 +74,14 @@
       "subtypes": [],
       "description": "Reports > Consult Reports",
       "reason": null,
-      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+      "instructions": null,
+      "exclude_keywords": [
+        "Form",
+        "Order",
+        "Authorization",
+        "Request",
+        "Instruction"
+      ]
     },
     {
       "name": "Lab Reports",
@@ -63,7 +91,14 @@
       "subtypes": [],
       "description": "Reports > Lab Reports",
       "reason": null,
-      "instructions": "Leave out titles with: Form, Order, Authorization, Request, Instruction."
+      "instructions": null,
+      "exclude_keywords": [
+        "Form",
+        "Order",
+        "Authorization",
+        "Request",
+        "Instruction"
+      ]
     },
     {
       "name": "Cardiac Reports",
@@ -73,7 +108,8 @@
       "subtypes": [],
       "description": "Reports > Cardiac Reports",
       "reason": "Not in HCSC's include list",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Pulmonary Reports",
@@ -83,7 +119,8 @@
       "subtypes": [],
       "description": "Reports > Pulmonary Reports",
       "reason": "Not in HCSC's include list",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Procedure Reports",
@@ -93,7 +130,8 @@
       "subtypes": [],
       "description": "Reports > Procedure Reports",
       "reason": "Not in HCSC's include list",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     }
   ]
 }

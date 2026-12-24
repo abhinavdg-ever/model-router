@@ -21,7 +21,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Discharge Summary",
@@ -42,7 +43,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Emergency Department Note",
@@ -65,7 +67,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Consultation Note",
@@ -82,7 +85,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Operative and Procedure Report",
@@ -108,7 +112,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Anesthesia Note",
@@ -122,7 +127,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Electrocardiogram (EKG)",
@@ -136,7 +142,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Echocardiogram",
@@ -150,7 +157,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Other Cardiology Procedure",
@@ -162,7 +170,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "CT Report",
@@ -186,7 +195,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "MRI Report",
@@ -200,7 +210,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Ultrasound Report",
@@ -220,7 +231,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "X-Ray Report",
@@ -244,7 +256,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Mammogram Report",
@@ -260,7 +273,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Bone Density Report",
@@ -274,7 +288,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Other Radiology Report",
@@ -286,7 +301,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Pathology Report",
@@ -302,7 +318,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Lab Results",
@@ -318,7 +335,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Office/Clinic Note",
@@ -334,7 +352,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Progress Note",
@@ -356,7 +375,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Physical Therapy Note",
@@ -374,7 +394,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Medication Record",
@@ -390,7 +411,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Immunization Record",
@@ -405,7 +427,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Billing and Coding",
@@ -420,7 +443,8 @@
       ],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Messages and Correspondence",
@@ -442,7 +466,8 @@
       ],
       "description": null,
       "reason": "Messages; Correspondence; Correspondence/Referral",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Orders and Requests",
@@ -457,7 +482,8 @@
       ],
       "description": null,
       "reason": "Orders; Orders/Requests",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Consents, Authorizations and Forms",
@@ -482,7 +508,8 @@
       ],
       "description": null,
       "reason": "Consent Forms; Agreements/Forms; Forms/Signatures; Authorization/HIPAA; Authorization Documents; Forms; MISC (Restricted Page)",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Patient Education",
@@ -498,7 +525,8 @@
       ],
       "description": null,
       "reason": "Patient Education",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Outside Records",
@@ -515,7 +543,8 @@
       ],
       "description": null,
       "reason": "Outside Records; Outside/Patient-Provided",
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     }
   ]
 }

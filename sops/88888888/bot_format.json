@@ -1,0 +1,33 @@
+{
+  "kind": "bot_format",
+  "ehr": "88888888",
+  "ehr_name": "eClinicalWorks",
+  "description": "The eClinicalWorks retrieval bot's JSON. Placeholders are listed in inclusion_api/bot_format.py; ID and password stay empty and are filled by the bot.",
+  "date_format": "%m/%d/%Y",
+  "template": {
+    "emr_name": "ecw",
+    "url": "https://txvihvapp.eclinicalweb.com/mobiledoc/jsp/webemr/login/newLogin.jsp",
+    "ID": "",
+    "password": "",
+    "chase_id": "{chase_id}",
+    "patient_fname": "{first_name}",
+    "patient_lname": "{last_name}",
+    "patient_dob": "{dob}",
+    "Inclusion_Notes": [],
+    "Inclusion_Reports": [],
+    "Exclusion_Keywords_Reports": [],
+    "TimeFrame": [
+      "{tabs:TimeFrame}"
+    ],
+    "ECW_Tabs": [
+      "{tabs:Tabs}"
+    ],
+    "Exclude_Keywords": [
+      "{exclude_keywords}"
+    ],
+    "DateRange": {
+      "From Date": "{dos_from}",
+      "To Date": "{dos_to}"
+    }
+  }
+}

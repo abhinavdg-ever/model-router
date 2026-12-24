@@ -1,0 +1,33 @@
+{
+  "kind": "bot_format",
+  "ehr": "666666666",
+  "ehr_name": "athenaOne",
+  "description": "The athenaOne retrieval bot's JSON. Placeholders are listed in inclusion_api/bot_format.py; ID and password stay empty and are filled by the bot.",
+  "date_format": "%m/%d/%Y",
+  "template": {
+    "emr_name": "athena",
+    "url": "https://athenanet.athenahealth.com/",
+    "ID": "",
+    "password": "",
+    "chase_id": "{chase_id}",
+    "patient_fname": "{first_name}",
+    "patient_lname": "{last_name}",
+    "patient_dob": "{dob}",
+    "Inclusion_Documents": [
+      "{tabs}"
+    ],
+    "Inclusion_Reports": [],
+    "Exclusion": [],
+    "exclusion_keywords_Documents": [
+      "{excluded}",
+      "{exclude_keywords}"
+    ],
+    "Additional_Search_Terms": [
+      "{subtypes}"
+    ],
+    "DateRange": {
+      "From Date": "{dos_from}",
+      "To Date": "{dos_to}"
+    }
+  }
+}

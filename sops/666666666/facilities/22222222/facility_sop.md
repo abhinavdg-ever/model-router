@@ -1,6 +1,6 @@
 Preferred Primary Care (facility 22222222), athenaOne (EMRID 666666666)
 
-Tabs to open (Yes) and not to open (No): tabs.json in this folder.
+Tabs to open (Yes) and not to open (No): document_types.json in sops/666666666 (the athena master list).
 
 Quick View: take the demographics from Quick View after searching the member. Take it separately.
 

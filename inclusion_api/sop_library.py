@@ -6,6 +6,8 @@
     sops/33333333/facilities/22222227/     hospital or facility 22222227 on that EHR (optional)
     sops/33333333/facilities/22222227/clients/client-a/   client "Client A" at that facility (optional)
 
+bot_format.json at any level shapes the retrieval bot's JSON (see bot_format.py).
+
 Drop SOP files in: .md, .txt, .pdf, .docx, .doc or .json (an SOP exported from a database: {"title",
 "content"}, a list of them, or any JSON). Setting and master files are not SOPs. The SOPs apply from the general to the specific: general, EHR,
 facility, client, each folder's files in name order; a later SOP wins where they differ. A new folder is a new
@@ -15,12 +17,14 @@ README files are not SOPs. Files are read on each request, so an added or edited
 request_type.txt, at the EHR, facility or client level (the most specific one is used), holds fhir or browser:
 how records are retrieved there. It wins over the request's request_type.
 
-document_types.json (FHIR) and tabs.json (browser) share one format, at the EHR, facility or client level (the
-most specific one is used):
+document_types.json is the master list of document types: for FHIR the types with their LOINC codes, for a
+browser EHR the tabs the bot opens. The EHR level holds the full list; a facility or client document_types.json
+changes items of it by name (only the fields it sets) and cannot add names the EHR's list does not have:
 
-    {"kind": "document_types" | "tabs", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
-     "facility_name": null, "client": null, "description": "...",
-     "items": [{"name", "category", "include", "loinc", "subtypes", "description", "reason", "instructions"}]}
+    {"kind": "document_types", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
+     "facility_name": null, "client": null, "description": "...", "exclude_keywords": [...every item...],
+     "items": [{"name", "category", "include", "loinc", "subtypes", "description", "reason", "instructions",
+                "exclude_keywords"}]}
 
 subtypes are the specific titles a type covers (Cerner's "ED Triage - Adult" under "Emergency Department Note"):
 the model matches by them, and the answer returns them so a robot knows what to search for.
@@ -50,12 +54,12 @@ FACILITIES = "facilities"
 CLIENTS = "clients"
 ALIASES = "aliases.txt"
 MASTER = "document_types.json"
-TAB_MASTER = "tabs.json"
 REQUEST_TYPES_FILE = "request_types.json"
 REQUEST_TYPE = "request_type.txt"
+BOT_FORMAT = "bot_format.json"
 REQUEST_TYPES = ("fhir", "browser")
 # setting and master files of a folder: never sent as SOPs
-SETTINGS = {ALIASES, REQUEST_TYPE, MASTER, TAB_MASTER, REQUEST_TYPES_FILE}
+SETTINGS = {ALIASES, REQUEST_TYPE, MASTER, REQUEST_TYPES_FILE, BOT_FORMAT}
 SUFFIXES = (".md", ".txt", ".pdf", ".docx", ".doc", ".json")
 DOC_READERS = (("antiword", []), ("textutil", ["-convert", "txt", "-stdout"]))   # old Word: Linux, then macOS
 FOLDER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -75,7 +79,7 @@ class NoRequestType(ValueError):
 
 
 class MasterItem(BaseModel):
-    """One entry of document_types.json or tabs.json."""
+    """One entry of document_types.json."""
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -86,18 +90,20 @@ class MasterItem(BaseModel):
     description: str | None = None
     reason: str | None = None
     instructions: str | None = None
+    exclude_keywords: list[str] = []   # titles with any of these words are left out
 
 
 class MasterFile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["document_types", "tabs"]
+    kind: Literal["document_types"]
     ehr: str | None = None
     ehr_name: str | None = None
     facility_id: str | None = None
     facility_name: str | None = None
     client: str | None = None
     description: str | None = None
+    exclude_keywords: list[str] = []   # for every item of this file
     items: list[MasterItem]
 
 
@@ -142,8 +148,23 @@ class MasterType(BaseModel):
     description: str | None = None
     instructions: str | None = None
     subtypes: list[str] = []
+    exclude_keywords: list[str] = []
     source: str = ""
     is_tab: bool = False
+
+
+class BotFormat(BaseModel):
+    """bot_format.json: the JSON a retrieval bot takes, with placeholders the answer fills in (see bot_format.py)."""
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["bot_format"]
+    ehr: str | None = None
+    ehr_name: str | None = None
+    facility_id: str | None = None
+    client: str | None = None
+    description: str | None = None
+    date_format: str = "%m/%d/%Y"
+    template: dict[str, Any]
 
 
 def sop_dir() -> Path:
@@ -311,27 +332,59 @@ def request_type(ehr: str | None, facility_id: str | None = None, client: str | 
     return value
 
 
-def _master(path: Path | None, kind: str) -> list[MasterType]:
-    if path is None:
-        return []
+def _read_master(path: Path) -> MasterFile:
     source = path.relative_to(sop_dir()).as_posix()
     try:
-        master = MasterFile.model_validate_json(path.read_text(encoding="utf-8"))
+        return MasterFile.model_validate_json(path.read_text(encoding="utf-8"))
     except (ValueError, ValidationError):
-        raise SopError(f"{source}: expected {{\"kind\", \"items\": [{{\"name\", \"include\", ...}}]}}") from None
-    if master.kind != kind:
-        raise SopError(f"{source}: kind should be {kind}")
-    return [MasterType(document_type=i.name.strip(), loinc=i.loinc, sop_excluded=not i.include, reason=i.reason,
-                       category=i.category, description=i.description, instructions=i.instructions, subtypes=i.subtypes,
-                       source=source,
-                       is_tab=kind == "tabs")
-            for i in master.items]
+        raise SopError(f"{source}: expected {{\"kind\": \"document_types\", \"items\": [{{\"name\", \"include\", ...}}]}}") from None
+
+
+def master(ehr: str, facility_id: str | None = None, client: str | None = None, *, tabs: bool = False
+           ) -> list[MasterType]:
+    """The document types of the EHR's document_types.json, changed by the facility's and then the client's.
+    Each item's source is the most specific file that set it. Empty when no level has one."""
+    paths = [p / MASTER for p in _levels(ehr, facility_id, client) if (p / MASTER).is_file()]
+    merged: dict[str, tuple[dict[str, Any], str]] = {}
+    for path in paths:
+        source = path.relative_to(sop_dir()).as_posix()
+        found = _read_master(path)
+        for item in found.items:
+            key = " ".join(item.name.lower().split())
+            if merged and key not in merged and path != paths[0]:
+                raise SopError(f"{source}: {item.name!r} is not in {paths[0].relative_to(sop_dir()).as_posix()}")
+            fields = item.model_dump(include=item.model_fields_set)
+            if found.exclude_keywords:
+                fields["exclude_keywords"] = [*found.exclude_keywords, *item.exclude_keywords]
+            old = merged.get(key, ({}, ""))[0]
+            merged[key] = ({**old, **fields}, source)
+    out = []
+    for fields, source in merged.values():
+        i = MasterItem(**fields)
+        out.append(MasterType(document_type=i.name.strip(), loinc=i.loinc, sop_excluded=not i.include, reason=i.reason,
+                              category=i.category, description=i.description, instructions=i.instructions,
+                              subtypes=i.subtypes, exclude_keywords=list(dict.fromkeys(i.exclude_keywords)),
+                              source=source, is_tab=tabs))
+    return out
 
 
 def most_specific_source(req: Any, name: str) -> str | None:
     """The SOP-folder path of the most specific file of that name for the request, e.g. its request_types.json."""
     path = _most_specific(req.ehr, req.facility_id, req.client, name)
     return path.relative_to(sop_dir()).as_posix() if path else None
+
+
+def bot_format(ehr: str | None, facility_id: str | None = None, client: str | None = None
+               ) -> tuple[BotFormat, str] | None:
+    """The most specific bot_format.json and its path, or None."""
+    path = _most_specific(ehr, facility_id, client, BOT_FORMAT) if ehr else None
+    if path is None:
+        return None
+    source = path.relative_to(sop_dir()).as_posix()
+    try:
+        return BotFormat.model_validate_json(path.read_text(encoding="utf-8")), source
+    except (ValueError, ValidationError):
+        raise SopError(f"{source}: expected {{\"kind\": \"bot_format\", \"template\": {{...}}}}") from None
 
 
 def request_types(ehr: str, facility_id: str | None = None, client: str | None = None) -> RequestTypes | None:
@@ -346,11 +399,15 @@ def request_types(ehr: str, facility_id: str | None = None, client: str | None =
         raise SopError(f"{source}: expected {{\"kind\": \"request_types\", \"items\": [{{\"name\", \"years\", ...}}]}}") from None
 
 
-def tab_master(ehr: str, facility_id: str | None = None, client: str | None = None) -> list[MasterType]:
-    """The tabs of the most specific tabs.json, or an empty list when there is none."""
-    return _master(_most_specific(ehr, facility_id, client, TAB_MASTER), "tabs")
+def document_types(ehr: str, facility_id: str | None = None, client: str | None = None) -> dict[str, Any]:
+    """The master list for GET /v1/document-types: every document type (tab, for a browser EHR) with its setting."""
+    folder = _ehr_folder(ehr)
+    browser = request_type(ehr, facility_id, client, "fhir") == "browser"
+    items = master(ehr, facility_id, client, tabs=browser)
+    return {"ehr": folder.name, "names": _aliases(folder), "retrieval_type": "browser" if browser else "fhir",
+            "sources": list(dict.fromkeys(m.source for m in items)),
+            "items": [{"name": m.document_type, "category": m.category, "include": not m.sop_excluded,
+                       "loinc": m.loinc, "subtypes": m.subtypes, "exclude_keywords": m.exclude_keywords,
+                       "description": m.description, "reason": m.reason, "instructions": m.instructions,
+                       "source": m.source} for m in items]}
 
-
-def document_master(ehr: str, facility_id: str | None = None, client: str | None = None) -> list[MasterType]:
-    """The document types of the most specific document_types.json, or an empty list when there is none."""
-    return _master(_most_specific(ehr, facility_id, client, MASTER), "document_types")

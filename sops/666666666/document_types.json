@@ -1,11 +1,11 @@
 {
-  "kind": "tabs",
+  "kind": "document_types",
   "ehr": "666666666",
   "ehr_name": "athena",
-  "facility_id": "22222222",
-  "facility_name": "Preferred Primary Care",
+  "facility_id": null,
+  "facility_name": null,
   "client": null,
-  "description": "Browser tabs to open (include true) or not, for Preferred Primary Care on athenaOne.",
+  "description": "athenaOne: the full list of document types (chart tabs). include true: open it; false: never open it.",
   "items": [
     {
       "name": "Clinical Documents",
@@ -15,7 +15,8 @@
       "subtypes": [],
       "description": "Annual visit, office visit and scanned documents, mammogram",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Encounter Documents",
@@ -25,7 +26,8 @@
       "subtypes": [],
       "description": "Annual visit and office visit",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Encounters and Procedures",
@@ -35,7 +37,8 @@
       "subtypes": [],
       "description": "Annual visit and office visit",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Inpatient Clinical Document",
@@ -45,7 +48,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Inpatient Hospital Note",
@@ -55,7 +59,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Medical Record Documents",
@@ -65,7 +70,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Mental Health Consults",
@@ -75,7 +81,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "OB Episodes",
@@ -85,7 +92,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Quick View",
@@ -95,7 +103,8 @@
       "subtypes": [],
       "description": "Take demo from quick view after searching member",
       "reason": null,
-      "instructions": "Take separately"
+      "instructions": "Take separately",
+      "exclude_keywords": []
     },
     {
       "name": "Imaging Results",
@@ -105,7 +114,8 @@
       "subtypes": [],
       "description": "All radiology and xray reports",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Flowsheets",
@@ -115,7 +125,8 @@
       "subtypes": [],
       "description": "All type of bp, vitals and lab values",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Facesheet",
@@ -125,7 +136,8 @@
       "subtypes": [],
       "description": "One type of summary page",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Admin Documents",
@@ -135,7 +147,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Allergy List",
@@ -145,7 +158,8 @@
       "subtypes": [],
       "description": "Getting allergy list and part of visit",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Cancer Cases",
@@ -155,7 +169,8 @@
       "subtypes": [],
       "description": "Medications and other diagnosis codes",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Care Plan Audit",
@@ -165,7 +180,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Consult Orders",
@@ -175,7 +191,8 @@
       "subtypes": [],
       "description": "Referral order and medication",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Denied Medications",
@@ -185,7 +202,8 @@
       "subtypes": [],
       "description": "Medications",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "DME Orders",
@@ -195,7 +213,8 @@
       "subtypes": [],
       "description": "Only orders i.e equipment orders",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Imaging Orders",
@@ -205,7 +224,8 @@
       "subtypes": [],
       "description": "Imaging related orders only codes given",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Inpatient Admin",
@@ -215,7 +235,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Inpatient Imaging Result",
@@ -225,7 +246,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Inpatient Lab Result",
@@ -235,7 +257,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Interpretation Documents",
@@ -245,7 +268,8 @@
       "subtypes": [],
       "description": "EKG",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Lab Orders",
@@ -255,7 +279,8 @@
       "subtypes": [],
       "description": "Lab orders only codes given",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Lab Results",
@@ -265,7 +290,8 @@
       "subtypes": [],
       "description": "All lab values and blood tests",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Letters",
@@ -275,7 +301,8 @@
       "subtypes": [],
       "description": "All type of Letters and summary pages",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Medication List",
@@ -285,7 +312,8 @@
       "subtypes": [],
       "description": "Medications",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Order Groups",
@@ -295,7 +323,8 @@
       "subtypes": [],
       "description": "Orders includes medications, problem list one type of summary",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Other Orders",
@@ -305,7 +334,8 @@
       "subtypes": [],
       "description": "only codes given",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Patient Cases",
@@ -315,7 +345,8 @@
       "subtypes": [],
       "description": "case discussion with member(few medical history given)",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Patient Photo ID",
@@ -325,7 +356,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Patient Primary Insurance Card",
@@ -335,7 +367,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Phone Messages",
@@ -345,7 +378,8 @@
       "subtypes": [],
       "description": "Phone Messages",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Physician Authorizations",
@@ -355,7 +389,8 @@
       "subtypes": [],
       "description": "Authorizations but it includes progress notes (we are getting few details in progress notes)",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Prescription Documents",
@@ -365,7 +400,8 @@
       "subtypes": [],
       "description": "Medications",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Procedure Orders",
@@ -375,7 +411,8 @@
       "subtypes": [],
       "description": null,
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Surgical Orders",
@@ -385,7 +422,8 @@
       "subtypes": [],
       "description": "codes and medications given",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Vaccination History",
@@ -395,7 +433,8 @@
       "subtypes": [],
       "description": "Vaccine records",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     },
     {
       "name": "Vaccination Records",
@@ -405,7 +444,8 @@
       "subtypes": [],
       "description": "Vaccine records",
       "reason": null,
-      "instructions": null
+      "instructions": null,
+      "exclude_keywords": []
     }
   ]
 }

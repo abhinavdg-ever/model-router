@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { inclusion, openSopFile } from "./api.js";
+import { EHRS } from "./ehrs.js";
 import { Busy, count, ErrorBanner, ModelSelect, RawJson, Stats, usd, useView, ViewSwitch } from "./common.jsx";
 
 const SAMPLE_FILES = import.meta.glob("../../inclusion_api/samples/*.json", { eager: true, import: "default" });
@@ -7,19 +8,13 @@ const SAMPLES = Object.entries(SAMPLE_FILES)
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([path, body]) => {
     const [ehr, ...rest] = path.split("/").pop().replace(/^\d+_|\.json$/g, "").split("_");
-    const name = { cerner: "Cerner", athena: "athenaOne", elation: "Elation" }[ehr] || ehr;
+    const name = { cerner: "Cerner", athena: "athenaOne", elation: "Elation", ecw: "eCW" }[ehr] || ehr;
     return { label: `${name} · ${rest.join(" ").replace(/\b(hcsc|hedis)\b/g, (w) => w.toUpperCase())}`, body };
   });
 
-// The SOP folder's EHRs, facilities and clients; any other value can be typed in
-const EHRS = [
-  { id: "33333333", name: "Cerner", facilities: [{ id: "22222227", name: "Copper Queen Community Hospital" }] },
-  { id: "666666666", name: "athenaOne", facilities: [{ id: "22222222", name: "Preferred Primary Care" }] },
-  { id: "77777777", name: "Elation", facilities: [{ id: "11111111", name: "Suvisha" }], clients: ["HCSC", "Optum", "Wellmed"] },
-];
 const ROI_TYPES = ["Continued Care", "Transition of Care", "Health Insurance", "Patient/Individual", "Others",
   "Workers Compensation", "Disability", "Attorney", "Life Insurance", "HITECH", "Subpoena", "Government"];
-const MASTERS = { "document_types.json": "Document types", "tabs.json": "Tabs", "request_types.json": "Date matrix" };
+const MASTERS = { "document_types.json": "Document types", "request_types.json": "Date matrix", "bot_format.json": "Bot JSON" };
 const LEVELS = ["Request", "General", "EHR", "Facility", "Client"];
 
 const blankPatient = (n) => ({ patientRef: `P${n}`, patientId: "", firstName: "", lastName: "", dateOfBirth: "", datesOfService: [] });
@@ -60,7 +55,7 @@ function Subtypes({ items }) {
   );
 }
 
-function SopPreview({ path, onClose }) {
+export function SopPreview({ path, onClose }) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -131,7 +126,7 @@ function SopPanel({ files, ehrId }) {
   );
 }
 
-function PatientResult({ p, retrievalType, ehrId }) {
+function PatientResult({ p, retrievalType, ehrId, botFormat }) {
   const fhir = retrievalType === "fhir";
   const why = useMemo(() => {
     const out = {};
@@ -192,7 +187,10 @@ function PatientResult({ p, retrievalType, ehrId }) {
                     <td>
                       {d.specialInstructions && <span className="special">{d.specialInstructions}</span>}
                       {d.instructions && <div className="small muted standing">{d.instructions}</div>}
-                      {!d.specialInstructions && !d.instructions && <span className="muted">—</span>}
+                      {d.excludeKeywords?.length > 0 && (
+                        <div className="small muted standing">Leave out titles with: {d.excludeKeywords.join(", ")}</div>
+                      )}
+                      {!d.specialInstructions && !d.instructions && !d.excludeKeywords?.length && <span className="muted">—</span>}
                     </td>
                     <td className="mono small">{dates(d)}</td>
                   </tr>
@@ -219,6 +217,13 @@ function PatientResult({ p, retrievalType, ehrId }) {
             </table>
           </div>
         </details>
+      )}
+
+      {p.botPayload && (
+        <div className="bot-json">
+          <h3>Bot JSON <span className="muted small bot-source">from <code>sops/{botFormat}</code> · ID and password are left for the bot</span></h3>
+          <RawJson value={p.botPayload} filename={`bot-${p.requestId.replace(/[^\w.-]+/g, "_")}.json`} />
+        </div>
       )}
 
       <div className="row">
@@ -492,7 +497,7 @@ export default function InclusionPage({ models, onAuthError }) {
               ))}
             </div>
           )}
-          {patient && <PatientResult key={patient.requestId} p={patient} retrievalType={res.retrievalType} ehrId={answer.ehr} />}
+          {patient && <PatientResult key={patient.requestId} p={patient} retrievalType={res.retrievalType} ehrId={answer.ehr} botFormat={res.botFormat} />}
           </>)}
         </section>
       )}

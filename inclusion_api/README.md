@@ -58,12 +58,16 @@ Per patient, `documents` is the list to retrieve:
  "specialInstructions": "Most recent 1 only", "dosFrom": "2025-01-01", "dosTo": "2026-12-09", "dosSpecificDates": []}
 ```
 
-- `subtypes`: the specific titles to search for and attach (from `document_types.json` or `tabs.json`);
+- `subtypes`: the specific titles to search for and attach (from `document_types.json`);
   `instructions`: the standing instructions for that type or tab.
 - FHIR: `loincCodes` (from the EHR's `document_types.json` where the type is there), `tabs` empty.
 - Browser: `tabs` to open, `loincCodes` empty.
 - `dosRule`: when the request gave no dates, where they came from, e.g. `Attorney (Billable): 5 years back
   from 2026-12-01; latest: Last 1 Specific Report for each Document; if none found: Extend the range`.
+- `botPayload`: the retrieval bot's JSON for the patient, in the client's format, from the most specific
+  `bot_format.json` in the SOP folder (`botFormat` names it); null when there is none. `ID` and
+  `password` are always left empty for the bot to fill. Cerner has a FHIR one in the same shape (`Inclusion_LOINC`,
+  `Title_Keywords`, `Exclusion_Documents`, `Special_Instructions`, no credentials).
 - `sopDocuments`: the SOP files applied and the master files used. `GET /v1/sops/preview?path=<path>` returns a file's text as the
   model reads it, and `GET /v1/sops/file?path=<path>` the file itself (PDF and Word as the original). Only files
   inside the SOP folder are served.
@@ -78,10 +82,11 @@ SOPs can live in the `sops/` folder at the top of the repo instead of being sent
 ```
 sops/general/                                     every request that names an EHR
 sops/33333333/                                    EHR ID 33333333 (Cerner); aliases.txt: cerner
-sops/33333333/document_types.json                 its document-type master: names, LOINC codes, sop_excluded
+sops/33333333/document_types.json                 its master list: names, LOINC codes, include or not
 sops/33333333/facilities/22222227/                Copper Queen Community Hospital
-sops/666666666/facilities/22222222/tabs.json      athena, Preferred Primary Care: tabs to open or not
+sops/666666666/document_types.json                athena's master list: the tabs to open or not
 sops/77777777/facilities/11111111/clients/hcsc/   Elation (dummy ID), Suvisha (dummy ID), client HCSC
+sops/88888888/                                    eClinicalWorks (dummy ID)
 ```
 
 Drop in `.md`, `.txt`, `.pdf`, `.docx`, `.doc` or `.json` files. A JSON SOP (e.g. exported from a database)
@@ -91,17 +96,27 @@ facility, client), and where they differ the later one wins. A new folder is a n
 a client folder is `project.clientId`, or `project.clientName` in lower case with dashes. Files are read on each request, so no
 restart is needed; Docker mounts `./sops`, so no rebuild either. `INCLUSION_API_SOP_DIR` points elsewhere.
 
-`document_types.json` (FHIR) and `tabs.json` (browser) have one format, and can sit at the EHR, facility or
-client level (the most specific one wins):
+`document_types.json` is the master list of document types: for FHIR the types and their LOINC codes, for a
+browser EHR the tabs the bot opens. The EHR folder's file is the full list. A facility or client
+`document_types.json` changes items of it by name, only the fields it sets (e.g. `{"name": "Lab Reports",
+"include": true}`), and cannot add a name the EHR's list lacks. `GET /v1/document-types?ehr=&facilityId=&client=`
+returns the list a request there uses, and the UI's Document types page shows it.
 
 ```json
 {"kind": "document_types", "ehr": "33333333", "ehr_name": "Cerner", "facility_id": null,
- "facility_name": null, "client": null, "description": "...",
+ "facility_name": null, "client": null, "description": "...", "exclude_keywords": [],
  "items": [{"name": "History and Physical", "category": "History & Physical", "include": true,
             "loinc": ["34117-2"], "subtypes": ["History and Physical", "Preadmission History & Assessment"], "description": null, "reason": null, "instructions": null}]}
 ```
 
-`kind` is `tabs` for a tab list. `subtypes` are the specific titles a type or tab covers: the model matches
+`exclude_keywords` lists words whose titles are left out (the model is told, and the bot JSON carries them); at
+the top of the file they apply to every item.
+
+`bot_format.json` (EHR, facility or client level) is the bot's JSON with placeholders, e.g. Elation:
+`"Inclusion_Notes": ["{subtypes:Visit notes}"], "Inclusion_Reports": ["{tabs:Reports}"]`. `:<category>` picks
+one group of tabs or types; dates follow `date_format` (default `%m/%d/%Y`). All placeholders are listed in
+`inclusion_api/bot_format.py`; `{excluded}` lists what was left out, `{loinc}` the codes. eCW, Elation, athena
+and Cerner have one. `subtypes` are the specific titles a type or tab covers: the model matches
 by them (they are sent unredacted, like the SOPs), and the answer returns them. `request_types.json` has the
 same outer format with `kind: "request_types"`, `default_years` and rows of `name`, `billing_type`, `years`,
 `dob_to_present`, `latest`, `counted_from`, `if_none_found`. Every included item gets a row; the model sets its dates and special
@@ -113,7 +128,7 @@ there; the most specific one wins, also over the request's `retrievalType`, whic
 sets one. Each patient's `documents` lists what to retrieve, one entry per document type: `loincCodes` (FHIR)
 or `tabs` (browser), `specialInstructions`, `dosFrom`, `dosTo`, `dosSpecificDates`.
 
-For a browser request without `tabs`, the tabs come from `tabs.json`.
+For a browser request without `tabs`, the tabs come from `document_types.json`.
 
 ## Get an answer again by request ID
 

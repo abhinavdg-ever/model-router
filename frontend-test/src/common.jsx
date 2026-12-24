@@ -49,7 +49,7 @@ export function ViewSwitch({ view, onChange }) {
   );
 }
 
-export function RawJson({ value }) {
+export function RawJson({ value, filename = "response.json" }) {
   const [copied, setCopied] = useState(false);
   const text = JSON.stringify(value, null, 2);
   const copy = async () => {
@@ -59,7 +59,7 @@ export function RawJson({ value }) {
   };
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "response.json" });
+    const a = Object.assign(document.createElement("a"), { href: url, download: filename });
     a.click();
     URL.revokeObjectURL(url);
   };

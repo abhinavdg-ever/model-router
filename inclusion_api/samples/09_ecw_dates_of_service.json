@@ -1,0 +1,22 @@
+{
+  "requestId": "S-009",
+  "chaseId": "CS-009",
+  "source": "ROI",
+  "ehr": "88888888",
+  "patients": [
+    {
+      "patientRef": "P10",
+      "patientId": "MRN-P10",
+      "firstName": "TEST",
+      "lastName": "PATIENT TEN",
+      "dateOfBirth": "1968-10-10",
+      "memberId": "MBR-P10",
+      "datesOfService": [
+        "2026-02-11",
+        "2026-08-19"
+      ],
+      "specialInstructions": ""
+    }
+  ],
+  "serviceNote": "Progress notes, labs and imaging for the dates of service listed."
+}

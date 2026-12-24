@@ -21,7 +21,9 @@ from router_api.settings import ApiSettings
 from router_api.usage import record, request_id_for
 from inclusion_api import roi
 from inclusion_api.decide import PatientError, decide, parse_lookback
-from inclusion_api.sop_library import NoRequestType, SopError, SopNotFound, UnknownEhr, sop_file, sop_preview
+from inclusion_api.bot_format import BotFormatError
+from inclusion_api.sop_library import NoRequestType, SopError, SopNotFound, UnknownEhr, document_types, sop_file, \
+    sop_preview
 from inclusion_api.schemas import InclusionRequest, InclusionResponse
 from inclusion_api.router_client import RouterClient
 from inclusion_api.store import ResponseStore
@@ -64,7 +66,10 @@ def inclusion_exclusion(request: Request, body: roi.RoiRequest = Body(openapi_ex
         except ValidationError as e:
             raise HTTPException(422, f"patient {patient.patient_ref or index}: {_first_error(e)}") from None
         answers.append((one.request_id, patient, run_one(model, request, one, ROUTE)))
-    return roi.to_response(body, answers)
+    try:
+        return roi.to_response(body, answers)
+    except (SopError, BotFormatError) as e:   # a bot_format.json that cannot be used: the service's to fix
+        raise HTTPException(500, str(e)) from None
 
 
 def _first_error(error: ValidationError) -> str:
@@ -107,6 +112,20 @@ def sop_original(path: str = SOP_PATH) -> FileResponse:
         raise HTTPException(404, "no such file in the SOP folder") from None
     return FileResponse(found, media_type=MEDIA.get(found.suffix.lower(), "application/octet-stream"),
                         filename=found.name, content_disposition_type="inline")
+
+
+@v1.get("/document-types", tags=["sops"], summary="The master list of document types (browser: tabs) for an EHR")
+def list_document_types(ehr: str = Query(min_length=1, max_length=64, examples=["77777777", "athena"]),
+                        facility_id: str | None = Query(default=None, alias="facilityId", max_length=64),
+                        client: str | None = Query(default=None, max_length=128,
+                                                   description="Client ID or name: its changes are applied")) -> dict:
+    """The EHR's document_types.json with the facility's and the client's changes, as a request would use it."""
+    try:
+        return document_types(ehr, facility_id, client)
+    except UnknownEhr as e:
+        raise HTTPException(404, str(e)) from None
+    except SopError as e:
+        raise HTTPException(500, str(e)) from None
 
 
 def create_app(router: ModelRouter | None = None, settings: ApiSettings | None = None,

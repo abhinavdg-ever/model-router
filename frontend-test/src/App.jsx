@@ -2,10 +2,12 @@ import React, { useEffect, useState } from "react";
 import { ApiError, forgetPassword, health, router, savePassword, savedPassword } from "./api.js";
 import InclusionPage from "./InclusionPage.jsx";
 import RouterPage from "./RouterPage.jsx";
+import DocumentTypesPage from "./DocumentTypesPage.jsx";
 
 const PAGES = [
   { id: "inclusion", name: "Inclusion / Exclusion", hint: "Record retrieval request → documents to retrieve" },
   { id: "router", name: "Model Router", hint: "Prompt → redacted model call" },
+  { id: "types", name: "Document types", hint: "The master list by EHR, facility and client" },
 ];
 
 function Login({ onDone }) {
@@ -100,9 +102,10 @@ export default function App() {
             </button>
           ))}
         </div>
-        {/* both stay mounted, so switching keeps each page's request and answer */}
+        {/* every page stays mounted, so switching keeps each page's request and answer */}
         <div hidden={page !== "inclusion"}><InclusionPage models={models} onAuthError={onAuthError} /></div>
         <div hidden={page !== "router"}><RouterPage models={models} onAuthError={onAuthError} /></div>
+        <div hidden={page !== "types"}><DocumentTypesPage onAuthError={onAuthError} /></div>
       </main>
     </div>
   );

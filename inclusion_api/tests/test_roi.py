@@ -177,7 +177,7 @@ def athena_body(**extra):
     return {**EXAMPLE, "retrievalType": "browser", "ehr": "666666666", "facility": {"facilityId": "22222222"}, **extra}
 
 
-def test_tabs_json_gives_the_tabs_and_excludes_the_no_tabs_without_the_model(client, azure):
+def test_the_master_gives_the_tabs_and_excludes_the_no_tabs_without_the_model(client, azure):
     azure.answer = {**decision(inclusion=[]), "other_types": "include", "other_types_reason": "All records"}
     patient = client.post(ROUTE, headers=H, json=athena_body()).json()["patients"][0]
     sent = json.dumps(azure.bodies[0])
@@ -187,19 +187,19 @@ def test_tabs_json_gives_the_tabs_and_excludes_the_no_tabs_without_the_model(cli
     assert len(included) == 10 and all(k == v for k, v in included.items())
     flowsheets = next(r for r in patient["exclusion"] if r["documentType"] == "Flowsheets")
     assert flowsheets["tabName"] == "Flowsheets" and flowsheets["reason"].startswith("Excluded by SOP: tab marked No")
-    assert flowsheets["sopReference"] == "666666666/facilities/22222222/tabs.json"
+    assert flowsheets["sopReference"] == "666666666/document_types.json"
     assert len(patient["exclusion"]) == 30 and patient["unassignedIds"] == []
 
 
-def test_given_tabs_win_over_tabs_json(client, azure):
+def test_given_tabs_win_over_the_master(client, azure):
     client.post(ROUTE, headers=H, json=athena_body(tabs=["Chart"]))
     sent = json.dumps(azure.bodies[0])
     assert "T1 | Chart" in sent and "Clinical Documents" not in sent
 
 
-def test_another_facility_has_no_tabs_json(client, azure):
+def test_every_facility_takes_the_ehr_master(client, azure):
     client.post(ROUTE, headers=H, json=athena_body(facility={"facilityId": "99999999"}))
-    assert "Clinical Documents" not in json.dumps(azure.bodies[0])
+    assert "Clinical Documents" in json.dumps(azure.bodies[0])
 
 
 def test_rules_sharing_a_tab_give_one_row(client, azure):
@@ -225,7 +225,7 @@ def test_documents_list_fhir_codes_and_browser_tabs(client, azure):
     azure.answer = decision(inclusion=[ekg(), rule("Office/Clinic Note", [], codes=("11506-3",))])
     fhir = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]["documents"]
     assert {"documentType": "Electrocardiogram (EKG)", "loincCodes": ["11524-6"], "tabs": [],
-            "subtypes": ["Electrocardiogram (EKG)"], "instructions": None,
+            "subtypes": ["Electrocardiogram (EKG)"], "instructions": None, "category": "Cardiac Testing", "excludeKeywords": [],
             "specialInstructions": "Most recent 1 only", "dosFrom": None, "dosTo": None,
             "dosSpecificDates": []} in fhir
     note = next(d for d in fhir if d["documentType"] == "Office/Clinic Note")
@@ -271,30 +271,49 @@ def _master_file(kind, items, **extra):
     return json.dumps({"kind": kind, "items": items, **extra})
 
 
-def test_a_facility_master_wins_and_every_master_has_one_format(client, azure, tmp_path, monkeypatch):
+def cerner_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
     (tmp_path / "33333333" / "facilities" / "22222227").mkdir(parents=True)
     (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
     (tmp_path / "33333333" / "request_type.txt").write_text("fhir\n")
     (tmp_path / "33333333" / "sop.md").write_text("1.1 Retrieve everything.")
     (tmp_path / "33333333" / "document_types.json").write_text(_master_file("document_types", [
-        {"name": "EHR-wide note", "include": True, "loinc": ["11506-3"]}]))
-    (tmp_path / "33333333" / "facilities" / "22222227" / "document_types.json").write_text(_master_file(
-        "document_types", [{"name": "Hospital note", "include": True, "loinc": ["34117-2"]},
-                           {"name": "Consent", "include": False, "reason": "Consent forms"}]))
+        {"name": "EHR-wide note", "include": True, "loinc": ["11506-3"]},
+        {"name": "Hospital note", "include": True, "loinc": ["34117-2"]},
+        {"name": "Consent", "include": True}]))
+    return tmp_path / "33333333" / "facilities" / "22222227" / "document_types.json"
+
+
+def test_a_facility_changes_items_of_the_ehr_master(client, azure, tmp_path, monkeypatch):
+    cerner_folder(tmp_path, monkeypatch).write_text(_master_file("document_types", [
+        {"name": "Consent", "include": False, "reason": "Consent forms"}]))
     body = {**EXAMPLE, "facility": {"facilityId": "22222227"}}
     patient = client.post(ROUTE, headers=H, json=body).json()["patients"][0]
     sent = json.dumps(azure.bodies[0])
-    assert "Hospital note" in sent and "EHR-wide note" not in sent
+    assert "Hospital note" in sent and "EHR-wide note" in sent
     consent = patient["exclusion"][-1]
     assert consent["reason"] == "Excluded by SOP: Consent forms"
     assert consent["sopReference"] == "33333333/facilities/22222227/document_types.json"
+    assert {"33333333/document_types.json", "33333333/facilities/22222227/document_types.json"} <= set(patient["sopDocuments"])
+
+
+def test_a_facility_cannot_add_names_the_master_lacks(client, azure, tmp_path, monkeypatch):
+    cerner_folder(tmp_path, monkeypatch).write_text(_master_file("document_types", [{"name": "Invented"}]))
+    r = client.post(ROUTE, headers=H, json={**EXAMPLE, "facility": {"facilityId": "22222227"}})
+    assert r.status_code == 500 and "'Invented' is not in 33333333/document_types.json" in r.json()["detail"]
+
+
+def test_file_wide_exclude_keywords_reach_every_item():
+    from inclusion_api.sop_library import master
+    items = master("88888888", tabs=True)
+    assert [m.document_type for m in items] == ["Encounters", "DI", "Procedures", "Pt. Documents", "Med. Transition Hx"]
+    assert all("SuperBill" in m.exclude_keywords and m.is_tab for m in items)
 
 
 @pytest.mark.parametrize("content", [
     json.dumps({"categories": {}}),                                                  # the old format
     _master_file("document_types", [{"name": "Note", "sop_excluded": True}]),        # an unknown field
-    _master_file("tabs", [{"name": "Note"}]),                                       # tabs in document_types.json
+    _master_file("tabs", [{"name": "Note"}]),                                       # the old kind
 ])
 def test_a_master_in_another_format_is_refused(client, tmp_path, monkeypatch, content):
     monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
@@ -309,7 +328,7 @@ def test_a_master_in_another_format_is_refused(client, tmp_path, monkeypatch, co
 @pytest.mark.parametrize("client_name,tabs", [
     (None, ["Visit Notes", "Imaging Reports", "Cardiac Reports", "Pulmonary Reports", "Consult Reports",
             "Procedure Reports", "Hospital Reports"]),
-    ("HCSC", ["Visit Notes", "Hospital Reports", "Imaging Reports", "Consult Reports", "Lab Reports"]),
+    ("HCSC", ["Visit Notes", "Imaging Reports", "Consult Reports", "Hospital Reports", "Lab Reports"]),
     ("Optum", ["Visit Notes"]),
     ("Wellmed", ["Visit Notes", "Imaging Reports"]),
 ])
@@ -426,3 +445,100 @@ def test_nothing_outside_the_sop_folder_is_served(client, path):
 
 def test_sop_files_need_a_key(client):
     assert client.get("/v1/sops/preview", params={"path": "33333333/generic_sop.md"}).status_code == 401
+
+
+# the retrieval bot's JSON (bot_format.json)
+
+def elation(client_name):
+    return {**EXAMPLE, "retrievalType": "browser", "ehr": "77777777", "chaseId": "CH-9",
+            "facility": {"facilityId": "11111111"}, "project": {"clientName": client_name}}
+
+
+def test_elation_bot_json_for_hcsc(client, azure):
+    azure.answer = {**decision(inclusion=[]), "other_types": "include", "other_types_reason": "All records"}
+    r = client.post(ROUTE, headers=H, json=elation("HCSC")).json()
+    bot = r["patients"][0]["botPayload"]
+    assert r["botFormat"] == "77777777/bot_format.json"
+    assert list(bot) == ["emr_name", "url", "ID", "password", "chase_id", "patient_fname", "patient_lname",
+                         "patient_dob", "Inclusion_Notes", "Inclusion_Reports", "Exclusion_Keywords_Reports",
+                         "TimeFrame", "ECW_Tabs", "Exclude_Keywords", "DateRange"]
+    assert bot["TimeFrame"] == bot["ECW_Tabs"] == bot["Exclude_Keywords"] == []
+    assert bot["emr_name"] == "elation" and bot["ID"] == "" and bot["password"] == ""
+    assert (bot["chase_id"], bot["patient_fname"], bot["patient_dob"]) == ("CH-9", "TEST", "05/18/1958")
+    assert bot["Inclusion_Notes"][:3] == ["Annual Comprehensive Review Visit Note", "Telehealth Visit", "Progress Note"]
+    assert bot["Inclusion_Reports"] == ["Imaging Reports", "Consult Reports", "Hospital Reports", "Lab Reports"]
+    assert bot["Exclusion_Keywords_Reports"] == ["Form", "Order", "Authorization", "Request", "Instruction"]
+    patient = r["patients"][0]
+    us = lambda iso: f"{iso[5:7]}/{iso[8:10]}/{iso[:4]}"   # noqa: E731
+    assert bot["DateRange"] == {"From Date": us(patient["dosFrom"]), "To Date": us(patient["dosTo"])}
+    sent = json.dumps(azure.bodies[0])
+    assert "bot_format" not in sent and "Leave out titles with: Form, Order" in sent   # keywords still reach the model
+
+
+def test_athena_and_ecw_bot_json(client, azure):
+    azure.answer = {**decision(inclusion=[]), "other_types": "include", "other_types_reason": "All records"}
+    athena = {**EXAMPLE, "retrievalType": "browser", "ehr": "athena", "facility": {"facilityId": "22222222"}}
+    bot = client.post(ROUTE, headers=H, json=athena).json()["patients"][0]["botPayload"]
+    assert bot["emr_name"] == "athena" and len(bot["Inclusion_Documents"]) == 10
+    assert list(bot)[8:] == ["Inclusion_Documents", "Inclusion_Reports", "Exclusion", "exclusion_keywords_Documents",
+                             "Additional_Search_Terms", "DateRange"]
+    excluded = bot["exclusion_keywords_Documents"]   # the tabs the master marks No
+    assert len(excluded) == 30 and excluded[:2] == ["Flowsheets", "Facesheet"] and bot["Additional_Search_Terms"] == []
+    ecw = {**EXAMPLE, "retrievalType": None, "ehr": "ecw", "facility": None}
+    r = client.post(ROUTE, headers=H, json=ecw).json()
+    assert r["retrievalType"] == "browser" and r["botFormat"] == "88888888/bot_format.json"
+    bot = r["patients"][0]["botPayload"]
+    assert list(bot)[8:] == ["Inclusion_Notes", "Inclusion_Reports", "Exclusion_Keywords_Reports", "TimeFrame",
+                             "ECW_Tabs", "Exclude_Keywords", "DateRange"]
+    assert bot["TimeFrame"] == ["Med. Transition Hx"] and bot["ECW_Tabs"] == ["Encounters", "DI", "Procedures", "Pt. Documents"]
+    assert len(bot["Exclude_Keywords"]) == 28 and bot["Inclusion_Notes"] == []
+
+
+def test_separate_dates_give_the_date_range(client, azure):
+    azure.answer = {**decision(inclusion=[]), "other_types": "include", "other_types_reason": "All records",
+                    "dos_from": None, "dos_to": None, "dos_dates": ["2026-08-19", "2026-02-11"], "dos_source": "service_note"}
+    body = {**EXAMPLE, "retrievalType": None, "ehr": "ecw", "facility": None, "dateRange": None}
+    bot = client.post(ROUTE, headers=H, json=body).json()["patients"][0]["botPayload"]
+    assert bot["DateRange"] == {"From Date": "02/11/2026", "To Date": "08/19/2026"}
+
+
+def test_cerner_fhir_json(client, azure):
+    azure.answer = decision(inclusion=[ekg()])
+    r = client.post(ROUTE, headers=H, json=EXAMPLE).json()
+    bot = r["patients"][0]["botPayload"]
+    assert r["botFormat"] == "33333333/bot_format.json" and bot["retrieval_type"] == "fhir"
+    assert "ID" not in bot and "password" not in bot
+    assert bot["Inclusion_LOINC"] == [d for doc in r["patients"][0]["documents"] for d in doc["loincCodes"]]
+    assert bot["Inclusion_Documents"] and set(bot["Exclusion_Documents"]) <= set(r["patients"][0]["summary"]["excluded"])
+
+
+def test_an_ehr_without_a_bot_format_has_no_bot_json(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    (tmp_path / "33333333").mkdir()
+    (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
+    r = client.post(ROUTE, headers=H, json=EXAMPLE).json()
+    assert r["botFormat"] is None and r["patients"][0]["botPayload"] is None
+
+
+def test_a_broken_bot_format_is_the_services_error(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    (tmp_path / "33333333").mkdir()
+    (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
+    (tmp_path / "33333333" / "bot_format.json").write_text(json.dumps({"kind": "bot_format", "template": {"x": "{nope}"}}))
+    r = client.post(ROUTE, headers=H, json=EXAMPLE)
+    assert r.status_code == 500 and "unknown placeholder {nope}" in r.json()["detail"]
+
+
+def test_the_master_list_by_ehr_facility_and_client(client):
+    elation = client.get("/v1/document-types", headers=H, params={"ehr": "elation"}).json()
+    assert elation["retrieval_type"] == "browser" and elation["names"] == ["elation"]
+    assert len(elation["items"]) == 8 and elation["sources"] == ["77777777/document_types.json"]
+    wellmed = client.get("/v1/document-types", headers=H, params={
+        "ehr": "77777777", "facilityId": "11111111", "client": "Wellmed"}).json()
+    imaging = next(i for i in wellmed["items"] if i["name"] == "Imaging Reports")
+    assert imaging["subtypes"] == ["Mammogram", "Colonoscopy", "Sigmoidoscopy"]
+    assert imaging["source"] == "77777777/facilities/11111111/clients/wellmed/document_types.json"
+    cerner = client.get("/v1/document-types", headers=H, params={"ehr": "cerner"}).json()
+    assert cerner["retrieval_type"] == "fhir" and len(cerner["items"]) == 29
+    assert client.get("/v1/document-types", headers=H, params={"ehr": "nope"}).status_code == 404
+    assert client.get("/v1/document-types", params={"ehr": "elation"}).status_code == 401
