@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from model_router import Doc, ErrorInfo, KnownPHI, LLMResult
+from model_router import Doc, ErrorInfo, Image, KnownPHI, LLMResult
 
 RUN = "/v1/run"
 FIELDS = ("ok", "text", "model", "provider", "usage", "cost", "redaction", "finish_reason", "truncated", "attempts",
@@ -35,12 +35,13 @@ class RouterClient:
         return cls(url, key, float(os.environ.get(prefix + "ROUTER_TIMEOUT_S", "300")))
 
     def run(self, model: str, system: str, user: str, *, documents: list[Doc], response_model: type[BaseModel],
+            images: list[Image] | None = None,
             phi: KnownPHI, restore_phi: bool, max_tokens: int, temperature: float,
             request_id: str | None = None) -> LLMResult[Any]:
         body = {"model": model, "system": system, "user": user, "documents": [d.model_dump() for d in documents],
                 "phi": _details(phi), "response_schema": response_model.model_json_schema(),
                 "restore_phi": restore_phi, "max_tokens": max_tokens, "temperature": temperature,
-                "request_id": request_id}
+                "request_id": request_id, "images": [i.model_dump() for i in images or []]}
         try:
             r = self.client.post(self.url + RUN, json=body, headers=self.headers)
         except httpx.HTTPError as e:

@@ -156,3 +156,11 @@ def test_example_config_loads():
     from pathlib import Path
     cfg = RouterConfig.load(Path(__file__).resolve().parents[1] / "router_config.example.json")
     assert cfg.auth_method == "api_key" and "gpt-4o" in cfg.prices
+
+
+@pytest.mark.parametrize("given", ["https://res.services.ai.azure.com", "https://res.services.ai.azure.com/",
+                                   "https://res.services.ai.azure.com/openai/v1", "https://res.services.ai.azure.com/openai/v1/",
+                                   "https://res.services.ai.azure.com/anthropic/v1"])
+def test_an_endpoint_copied_with_its_api_path_is_the_resource(given):
+    from model_router import RouterConfig
+    assert RouterConfig(azure_endpoint=given).azure_endpoint.rstrip("/") == "https://res.services.ai.azure.com"

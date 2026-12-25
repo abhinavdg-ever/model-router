@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = PACKAGE_DIR / "router_config.json"
@@ -72,6 +72,16 @@ class PriceEntry(BaseModel):
 class RouterConfig(_Settings):
 
     azure_endpoint: str = ""
+
+    @field_validator("azure_endpoint")
+    @classmethod
+    def _resource_root(cls, value: str) -> str:
+        """The resource root: an endpoint copied with /openai/v1 or /anthropic/v1 still works."""
+        trimmed = value.strip().rstrip("/")
+        for suffix in ("/openai/v1", "/anthropic/v1", "/openai", "/anthropic"):
+            if trimmed.lower().endswith(suffix):
+                return trimmed[: -len(suffix)] + "/"
+        return value
     auth_method: Literal["api_key", "entra_id"] = "api_key"
     azure_api_key: SecretStr | None = None
     entra_scope: str = "https://cognitiveservices.azure.com/.default"

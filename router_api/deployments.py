@@ -4,7 +4,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, ConfigDict, Field
 
-from model_router import ConnectionStatus, DeploymentStatus, ModelRouter
+import os
+
+from model_router import DEFAULT_MODEL, ConnectionStatus, DeploymentStatus, ModelRouter
 from router_api.service_deps import router_of
 
 
@@ -13,12 +15,18 @@ class ModelInfo(BaseModel):
     provider: str = Field(description="claude or azure_openai")
     input_per_1m: float | None = Field(default=None, description="USD per 1M input tokens")
     output_per_1m: float | None = Field(default=None, description="USD per 1M output tokens")
+    cached_per_1m: float | None = Field(default=None, description="USD per 1M cached input tokens")
+    default: bool = Field(default=False, description="The services' default model (MODEL_ROUTER_API_DEFAULT_MODEL)")
 
 
 class DeploymentsRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"models": ["gpt-4o", "claude-haiku-4-5"]}]})
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"models": ["gpt-6-luna", "claude-haiku-4-5"]}]})
 
     models: list[str] = Field(min_length=1, max_length=50)
+
+
+def default_model() -> str:
+    return os.environ.get("MODEL_ROUTER_API_DEFAULT_MODEL", "").strip() or DEFAULT_MODEL
 
 
 def deployment_routes(auth) -> APIRouter:
@@ -27,12 +35,14 @@ def deployment_routes(auth) -> APIRouter:
     @routes.get("/models", response_model=list[ModelInfo], summary="The models in the config, with prices. No model call")
     def models(router: ModelRouter = Depends(router_of)) -> list[ModelInfo]:
         cfg = router.config
+        default = default_model()
         out = []
-        for name in dict.fromkeys([*cfg.deployments, *cfg.prices]):
+        for name in dict.fromkeys([default, *cfg.deployments, *cfg.prices]):
             price = cfg.prices.get(cfg.deployments.get(name, name)) or cfg.prices.get(name)
             out.append(ModelInfo(model=name, provider="claude" if name.startswith("claude") else "azure_openai",
                                  input_per_1m=price.input if price else None,
-                                 output_per_1m=price.output if price else None))
+                                 output_per_1m=price.output if price else None,
+                                 cached_per_1m=price.cached if price else None, default=name == default))
         return out
 
     @routes.post("/deployments/check", response_model=list[DeploymentStatus],
@@ -42,7 +52,7 @@ def deployment_routes(auth) -> APIRouter:
 
     @routes.get("/deployments/{model}", response_model=DeploymentStatus,
                 summary="Is this deployment there? One 1-token probe")
-    def one(model: str = Path(openapi_examples={"example": {"value": "gpt-4o"}}),
+    def one(model: str = Path(openapi_examples={"example": {"value": "gpt-6-luna"}}),
             router: ModelRouter = Depends(router_of)) -> DeploymentStatus:
         return router.check_deployment(model)
 

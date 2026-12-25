@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from model_router import Detection, DeploymentStatus, Doc, LLMResult, Message
+from model_router import Detection, DeploymentStatus, Doc, Image, LLMResult, Message
 
 EXAMPLE_NOTE = "Get all Medical records for Abhinav - Ph: 8105674887"
 EXAMPLE_REQUEST_ID = "REQ-2026-000123"
@@ -13,7 +13,7 @@ EXAMPLE_REQUEST_ID = "REQ-2026-000123"
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "model": "gpt-4o", "system": "You are a clinical coding assistant.", "user": "Which LOINC code is HbA1c?",
+        "model": "gpt-6-luna", "system": "You are a clinical coding assistant.", "user": "Which LOINC code is HbA1c?",
         "request_id": EXAMPLE_REQUEST_ID}]})
 
     model: str = Field(description="Deployment name. claude-* goes to Claude, anything else to Azure OpenAI")
@@ -21,6 +21,9 @@ class RunRequest(BaseModel):
     user: str = Field(description="The service note or question. Redacted")
     documents: list[Doc] = Field(default=[], description="SOPs, policies, measure specs. Not redacted, cached")
     attachments: list[Doc] = Field(default=[], description="Patient files or record text. Always redacted")
+    images: list[Image] = Field(default=[], max_length=20, description=(
+        "Pictures from SOPs or other reference documents (base64 PNG, JPEG, GIF or WebP, 5 MB each). Sent as they "
+        "are, never redacted: keep patient details out"))
     phi: dict[str, Any] | None = Field(default=None, description=(
         "Request details with patient identifiers, e.g. firstname, givenname, lastname, dob, mrn, phone, email, "
         "other_names. Every field optional"))
@@ -55,7 +58,7 @@ class RedactRequest(BaseModel):
 
 class CostRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "model": "gpt-4o", "input_tokens": 1200, "output_tokens": 300}]})
+        "model": "gpt-6-luna", "input_tokens": 1200, "output_tokens": 300}]})
 
     model: str
     input_tokens: int = Field(ge=0)

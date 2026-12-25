@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Requ
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, BeforeValidator, TypeAdapter, ValidationError
 
-from model_router import UNSET, Cost, Detection, Doc, KnownPHI, Message, \
+from model_router import UNSET, Cost, Detection, Doc, Image, KnownPHI, Message, \
     ModelRouter, Usage
 from model_router.common.envfile import load_env_file
 from model_router.common.pricing import compute_cost
@@ -60,11 +60,12 @@ def _json_field(raw: str | None, name: str) -> Any:
 
 
 def _call(router: ModelRouter, *, request: Request, request_id: str | None, route: str, model: str, system: str, user: str, documents: list[Doc], attachments: list[Doc],
+          images: list[Image] | None = None,
           phi: dict[str, Any] | None, history: list[Message], response_schema: dict[str, Any] | None,
           temperature: Any, max_tokens: int | None, timeout_s: float | None, restore_phi: bool,
           redact_system: bool, return_found_phi: bool) -> dict[str, Any]:
     rid = request_id_for(request, request_id)
-    res = router.run(model, system, user, documents=documents, attachments=attachments,
+    res = router.run(model, system, user, documents=documents, attachments=attachments, images=images,
                      response_model=_response_model(response_schema), phi=_phi(phi, router), history=history,
                      temperature=temperature, max_tokens=max_tokens, timeout_s=timeout_s, restore_phi=restore_phi,
                      redact_system=redact_system)
@@ -92,7 +93,7 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)])
 @v1.post("/run", response_model=RunResponse, tags=["run"], summary="Redact, call the model, validate")
 def run(body: RunRequest, request: Request, router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
     return _call(router, request=request, request_id=body.request_id, route="/v1/run", model=body.model, system=body.system, user=body.user, documents=body.documents,
-                 attachments=body.attachments, phi=body.phi, history=body.history,
+                 attachments=body.attachments, images=body.images, phi=body.phi, history=body.history,
                  response_schema=body.response_schema,
                  temperature=body.temperature if "temperature" in body.model_fields_set else UNSET,
                  max_tokens=body.max_tokens, timeout_s=body.timeout_s, restore_phi=body.restore_phi,
@@ -103,7 +104,7 @@ def run(body: RunRequest, request: Request, router: ModelRouter = Depends(router
          summary="Same as /run, with patient files and SOP files uploaded")
 async def run_files(
         request: Request,
-        model: str = Form(..., description="Deployment name", examples=["gpt-4o"]),
+        model: str = Form(..., description="Deployment name", examples=["gpt-6-luna"]),
         system: str = Form(..., description="Instructions. Not redacted",
                            examples=["Summarise the request in one line."]),
         user: str = Form(..., description="The note or question. Redacted", examples=[EXAMPLE_NOTE]),

@@ -85,7 +85,7 @@ def test_maps_labels_back_to_ids_and_flags_the_rest(client, azure):
                             needs_review=["Is a fax cover sheet part of the record?"])
     r = client.post(PLAIN, headers=H, json={
         **PATIENT, "service_note": NOTE, "sops": [SOP], "candidates": CANDIDATES, "phi": {"firstname": "Maria"}}).json()
-    assert r["ok"] and r["model"] == "gpt-4o" and r["cost"]["usd"] > 0
+    assert r["ok"] and r["model"] == "gpt-6-luna" and r["cost"]["usd"] > 0
     assert r["inclusion"][0]["files"] == ["DocumentReference/MRN48213-101"]
     assert r["exclusion"][0]["files"] == ["DocumentReference/MRN48213-102"]
     assert r["unassigned_ids"] == ["DocumentReference/MRN48213-103"] and r["conflicting_ids"] == []

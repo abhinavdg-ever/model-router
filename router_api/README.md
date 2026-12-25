@@ -40,7 +40,7 @@ variables), exactly as for the package.
 
 | Route | |
 | --- | --- |
-| `POST /v1/run` | JSON body. Same arguments as `router_run`, plus `response_schema` (JSON Schema) |
+| `POST /v1/run` | JSON body. Same arguments as `router_run`, plus `response_schema` (JSON Schema) and `images` (reference pictures such as SOP screenshots: `{"title", "media_type", "data"}` in base64; up to 20, 5 MB each; sent as they are, never redacted, so keep patient details out) |
 | `POST /v1/run/files` | Multipart form: `attachments` (patient files, redacted) and `documents` (SOPs, not redacted) |
 | `GET /v1/usage/{request_id}` | Tokens and cost recorded under a request ID |
 | `GET /v1/usage` | The latest request IDs with totals |

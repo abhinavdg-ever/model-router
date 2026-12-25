@@ -12,7 +12,7 @@ from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Path, Quer
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
-from model_router import ModelRouter
+from model_router import DEFAULT_MODEL, ModelRouter
 from model_router.common.envfile import load_env_file
 from router_api.security import require_auth
 from router_api.deployments import connection_routes
@@ -38,7 +38,7 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)], tags=["inclus
 
 
 def _default_model() -> str:
-    return os.environ.get("INCLUSION_API_MODEL", "gpt-4o")
+    return os.environ.get("INCLUSION_API_MODEL", "").strip() or DEFAULT_MODEL
 
 
 def run_one(router: ModelRouter | RouterClient, request: Request, body: InclusionRequest, route: str
@@ -125,7 +125,8 @@ def get_response(request: Request, request_id: str = Path(openapi_examples={"exa
 SOP_PATH = Query(min_length=1, max_length=500, examples=["33333333/generic_sop.md"],
                  description="The path in the SOP folder, as sopDocuments gives it")
 MEDIA = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-         ".doc": "application/msword", ".json": "application/json", ".md": "text/markdown", ".txt": "text/plain"}
+         ".doc": "application/msword", ".json": "application/json", ".md": "text/markdown", ".txt": "text/plain",
+         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 
 
 @v1.get("/sops/preview", tags=["sops"], summary="An SOP file's text, as the model sees it")

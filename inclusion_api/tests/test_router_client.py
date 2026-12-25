@@ -68,3 +68,17 @@ def test_an_unreachable_router_is_reported():
     with inclusion(remote) as c:
         patient = c.post("/v1/inclusion-exclusion?format=full", headers=H, json=EXAMPLE).json()["patients"][0]
     assert patient["error"]["kind"] == "router_unreachable"
+
+
+def test_sop_images_go_through_router_api(router_app, azure, tmp_path, monkeypatch):
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    (tmp_path / "33333333").mkdir()
+    (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
+    (tmp_path / "33333333" / "request_type.txt").write_text("fhir\n")
+    (tmp_path / "33333333" / "tabs.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 20)
+    remote = RouterClient("http://router", ROUTER_KEY, client=router_app)
+    with inclusion(remote) as c:
+        patient = c.post("/v1/inclusion-exclusion?format=full", headers=H, json=EXAMPLE).json()["patients"][0]
+    assert patient["sopImages"] == ["33333333/tabs.png"]
+    parts = azure.bodies[0]["messages"][-1]["content"]
+    assert parts[1]["image_url"]["url"].startswith("data:image/png;base64,")

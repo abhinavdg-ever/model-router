@@ -17,7 +17,8 @@ class AzureOpenAI:
         instructions, notice = split_notice(req.system)
         system = "\n\n".join(p for p in (instructions, req.documents_block or "", notice or "") if p)
         messages: list[dict[str, Any]] = [{"role": "system", "content": system}] if system else []
-        messages += [{"role": m.role, "content": m.content} for m in req.messages]
+        messages += [{"role": m.role, "content": _content(m.content, req.images) if req.images and i == req.image_turn else m.content}
+                     for i, m in enumerate(req.messages)]
         body: dict[str, Any] = {"model": req.model, "messages": messages}
         if "max_completion_tokens" in req.dropped_params:
             body["max_tokens"] = req.max_tokens
@@ -46,3 +47,12 @@ class AzureOpenAI:
         return ProviderResponse(text=message.get("content") or "", data=None, finish_reason=finish,
                                 truncated=finish == "length", refusal=message.get("refusal") or None, usage=usage,
                                 response_id=body.get("id"), reported_model=body.get("model"))
+
+
+def _content(text: str, images: list[Any]) -> list[dict[str, Any]]:
+    """The user turn with the reference pictures before it, each named."""
+    parts: list[dict[str, Any]] = []
+    for image in images:
+        parts.append({"type": "text", "text": f"Reference image: {image.title}"})
+        parts.append({"type": "image_url", "image_url": {"url": f"data:{image.media_type};base64,{image.data}"}})
+    return parts + [{"type": "text", "text": text}]

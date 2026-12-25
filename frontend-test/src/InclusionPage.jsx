@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { inclusion, openSopFile } from "./api.js";
+import { inclusion, openSopFile, sopFileUrl } from "./api.js";
 import { EHRS } from "./ehrs.js";
 import { Busy, count, ErrorBanner, ModelSelect, RawJson, Stats, usd, useView, ViewSwitch } from "./common.jsx";
 
@@ -45,6 +45,13 @@ export function SopPreview({ path, onClose }) {
       e.message === "Not Found" ? "This inclusion_api has no SOP preview yet: restart it to load the new code" : e.message));
     return () => window.removeEventListener("keydown", close);
   }, [path]);
+  const [picture, setPicture] = useState("");
+  useEffect(() => {
+    if (file?.type !== "image") return undefined;
+    let url = "";
+    sopFileUrl(path).then((u) => { url = u; setPicture(u); }).catch((e) => setError(e.message));
+    return () => url && URL.revokeObjectURL(url);
+  }, [file, path]);
   const open = () => openSopFile(path).catch((e) => setError(e.message));
   return (
     <div className="overlay" onClick={onClose}>
@@ -64,7 +71,9 @@ export function SopPreview({ path, onClose }) {
         {file && (
           <>
             <p className="hint">{file.type.toUpperCase()} · {(file.bytes / 1024).toFixed(1)} KB{file.original ? " · the text the model reads" : ""}</p>
-            <pre className="json drawer-body">{file.content}</pre>
+            {file.type === "image"
+              ? (picture && <img className="drawer-image" src={picture} alt={path} />)
+              : <pre className="json drawer-body">{file.content}</pre>}
           </>
         )}
       </aside>
@@ -72,7 +81,7 @@ export function SopPreview({ path, onClose }) {
   );
 }
 
-function SopPanel({ files, ehrId }) {
+function SopPanel({ files, ehrId, images = [] }) {
   const [open, setOpen] = useState(null);
   const rows = files.map((f) => sopRow(f, ehrId)).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   return (
@@ -100,6 +109,18 @@ function SopPanel({ files, ehrId }) {
             </tbody>
           </table>
         </div>
+      )}
+      {images.length > 0 && (
+        <p className="hint sop-images">
+          Pictures sent to the model as images ({images.length}):{" "}
+          {images.map((title, i) => (
+            <React.Fragment key={title}>
+              {i > 0 && ", "}
+              <a href={`#sop=${encodeURIComponent(title)}`} className="sop-path"
+                onClick={(e) => { e.preventDefault(); setOpen(title.split(": ")[0]); }}>{title}</a>
+            </React.Fragment>
+          ))}
+        </p>
       )}
       {open && <SopPreview path={open} onClose={() => setOpen(null)} />}
     </div>
@@ -159,7 +180,7 @@ function PatientResult({ p, ehrId, botFormat, view }) {
         </div>
       ) : p.ok && <div className="banner warn">This EHR has no bot_format.json in the SOP folder, so there is no bot JSON.</div>}
 
-      <SopPanel files={p.sopDocuments || []} ehrId={ehrId} />
+      <SopPanel files={p.sopDocuments || []} ehrId={ehrId} images={p.sopImages || []} />
 
       <div className="row">
         <Stats items={[["Model", p.model], ["Tokens", count(p.usage?.total_tokens)], ["Cost", usd(p.cost?.usd)],

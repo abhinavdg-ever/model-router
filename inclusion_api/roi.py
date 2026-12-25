@@ -172,6 +172,7 @@ class RoiPatientResult(_Camel):
         "2026-12-01; latest: Last 1 Specific Report for each Document; if none found: Extend the range'"))
     summary: Summary = Summary()
     sop_documents: list[str] = Field(default=[], description="The SOP files applied and the master files used")
+    sop_images: list[str] = Field(default=[], description="The SOP pictures sent to the model as images")
     documents: list[RoiDocument] = Field(default=[], description=(
         "What to retrieve, one entry per document type: LOINC codes (FHIR) or tabs (browser), special "
         "instructions and dates. inclusion and exclusion hold the detail and the reasons"))
@@ -279,7 +280,7 @@ def patient_result(request_id: str, patient: RoiPatient, answer: InclusionRespon
         patient_ref=patient.patient_ref, request_id=request_id, ok=answer.ok,
         dos_from=answer.dos.from_ if answer.dos else None, dos_to=answer.dos.to if answer.dos else None,
         dos_specific_dates=answer.dos_list or [], dos_source=answer.dos_source, dos_rule=answer.dos_rule, summary=answer.summary,
-        sop_documents=answer.sop_documents,
+        sop_documents=answer.sop_documents, sop_images=answer.sop_images,
         documents=[RoiDocument(**d.model_dump()) for d in answer.documents], inclusion=_rows(answer.inclusion), exclusion=_rows(answer.exclusion), needs_review=answer.needs_review,
         unassigned_ids=answer.unassigned_ids, conflicting_ids=answer.conflicting_ids, model=answer.model,
         usage=answer.usage, cost=answer.cost, redaction_counts=answer.redaction.counts, error=answer.error)

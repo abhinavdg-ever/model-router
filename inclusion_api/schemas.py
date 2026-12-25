@@ -91,7 +91,7 @@ class InclusionRequest(BaseModel):
         "generic names from the SOP"))
     phi: dict[str, Any] | None = Field(default=None, description=(
         "Other known identifiers to redact: mrn, phone, email, other_names (e.g. a guardian)"))
-    model: str | None = Field(default=None, description="Deployment; default INCLUSION_API_MODEL or gpt-4o")
+    model: str | None = Field(default=None, description="Deployment; default INCLUSION_API_MODEL or gpt-6-luna")
     restore_phi: bool = Field(default=False, description="Put real values back into the reasons")
 
     @model_validator(mode="after")
@@ -239,6 +239,8 @@ class InclusionResponse(BaseModel):
     sop_documents: list[str] = Field(default=[], description=(
         "The SOP documents this answer rests on: the SOP files applied and the master files used, e.g. "
         "33333333/generic_sop.md, 33333333/document_types.json"))
+    sop_images: list[str] = Field(default=[], description=(
+        "The SOP pictures sent to the model as images: picture files, and pictures inside a .docx or PDF"))
     documents: list[RetrievalDocument] = Field(default=[], description=(
         "What to retrieve, one entry per document type: LOINC codes (FHIR) or tabs (browser), special "
         "instructions and dates. inclusion and exclusion hold the detail and the reasons"))

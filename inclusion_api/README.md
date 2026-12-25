@@ -108,7 +108,12 @@ sops/77777777/facilities/11111111/clients/hcsc/   Elation (dummy ID), Suvisha (d
 sops/88888888/                                    eClinicalWorks (dummy ID)
 ```
 
-Drop in `.md`, `.txt`, `.pdf`, `.docx`, `.doc` or `.json` files. A JSON SOP (e.g. exported from a database)
+Drop in `.md`, `.txt`, `.pdf`, `.docx`, `.doc` or `.json` files, and pictures (`.png`, `.jpg`, `.gif`,
+`.webp`). The pictures inside a `.docx` or PDF (screenshots of tabs, scanned pages) and picture files go to the
+model as images with the call, general to client, at most `INCLUSION_API_SOP_IMAGES` (default 16; the most
+specific are kept; 0 sends none). SOPs hold no patient details, so neither their text nor their pictures are
+redacted; the service note and patient details still are. Pictures under 3 KB (icons, lines) are skipped. A
+`.docx` of screenshots only is fine. `format=full` lists them in `sopImages`. A JSON SOP (e.g. exported from a database)
 is `{"title", "content"}`, a list of them, or any JSON, sent as text. `.doc` needs `antiword` (in the Docker
 image) or macOS `textutil`. `aliases.txt`, `request_type.txt` and the `.json` masters are settings, never SOPs. They apply from the general to the specific (general, EHR,
 facility, client), and where they differ the later one wins. A new folder is a new EHR (named by its EHR ID, with its names in `aliases.txt`), facility or client;

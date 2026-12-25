@@ -351,3 +351,35 @@ def test_models_lists_the_config_with_prices(client):
     assert r.status_code == 200
     gpt = next(m for m in r.json() if m["model"] == "gpt-4o")
     assert gpt["provider"] == "azure_openai" and gpt["input_per_1m"] > 0
+
+
+def test_the_default_model_comes_first_and_is_marked(client, monkeypatch):
+    models = client.get("/v1/models", headers=H).json()
+    assert models[0]["model"] == "gpt-6-luna" and models[0]["default"]
+    assert sum(m["default"] for m in models) == 1
+    monkeypatch.setenv("MODEL_ROUTER_API_DEFAULT_MODEL", "gpt-4o")
+    models = client.get("/v1/models", headers=H).json()
+    assert models[0]["model"] == "gpt-4o" and models[0]["default"]
+
+
+def test_the_example_config_prices_luna():
+    import json
+    from pathlib import Path
+    prices = json.loads((Path(__file__).parents[2] / "model_router" / "router_config.example.json").read_text())["prices"]
+    assert prices["gpt-6-luna"] == {"input": 0.10, "cached": 0.01, "output": 0.50}
+
+
+def test_run_sends_reference_images_unredacted_and_the_note_redacted(client, azure):
+    body = {"model": "gpt-4o", "system": "s", "user": "Records for Maria Gonzalez, DOB 03/14/1980",
+            "images": [{"title": "sop.png", "media_type": "image/png", "data": "iVBORw0KGgo="}]}
+    r = client.post("/v1/run", headers=H, json=body)
+    assert r.status_code == 200, r.text
+    parts = azure.bodies[-1]["messages"][-1]["content"]
+    assert parts[1]["image_url"]["url"] == "data:image/png;base64,iVBORw0KGgo="
+    assert "Gonzalez" not in parts[-1]["text"]
+
+
+def test_run_refuses_other_image_types(client):
+    body = {"model": "gpt-4o", "system": "s", "user": "u",
+            "images": [{"title": "x.tiff", "media_type": "image/tiff", "data": "AAAA"}]}
+    assert client.post("/v1/run", headers=H, json=body).status_code == 422

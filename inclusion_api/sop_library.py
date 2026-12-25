@@ -9,7 +9,9 @@
 bot_format.json at any level shapes the retrieval bot's JSON (see bot_format.py).
 
 Drop SOP files in: .md, .txt, .pdf, .docx, .doc or .json (an SOP exported from a database: {"title",
-"content"}, a list of them, or any JSON). Setting and master files are not SOPs. The SOPs apply from the general to the specific: general, EHR,
+"content"}, a list of them, or any JSON), and pictures: .png, .jpg, .gif or .webp. The pictures in a .docx or PDF
+(screenshots of a tab, a scanned page) and picture files go to the model as images, next to the text; SOPs hold
+no patient details, so neither is redacted. Setting and master files are not SOPs. The SOPs apply from the general to the specific: general, EHR,
 facility, client, each folder's files in name order; a later SOP wins where they differ. A new folder is a new
 EHR, facility or client. A client folder is the client ID, or the client name in lower case with dashes.
 README files are not SOPs. Files are read on each request, so an added or edited SOP applies without a restart.
@@ -45,7 +47,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from model_router import Doc
+import base64
+import zipfile
+
+from model_router import Doc, Image
 from router_api.files import FileError, extract_text
 
 DEFAULT_DIR = Path(__file__).resolve().parents[1] / "sops"
@@ -61,6 +66,10 @@ REQUEST_TYPES = ("fhir", "browser")
 # setting and master files of a folder: never sent as SOPs
 SETTINGS = {ALIASES, REQUEST_TYPE, MASTER, REQUEST_TYPES_FILE, BOT_FORMAT}
 SUFFIXES = (".md", ".txt", ".pdf", ".docx", ".doc", ".json")
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+               ".webp": "image/webp"}
+MIN_IMAGE_BYTES = 3 * 1024   # smaller ones are icons and lines, not content
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 DOC_READERS = (("antiword", []), ("textutil", ["-convert", "txt", "-stdout"]))   # old Word: Linux, then macOS
 FOLDER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 MAX_BYTES = 10 * 1024 * 1024
@@ -242,8 +251,65 @@ def _docs(root: Path, path: Path) -> list[Doc]:
     try:
         text = extract_text(path.read_bytes(), path.name)
     except FileError as e:
+        if _pictures(path):   # a Word file or PDF of screenshots only: its images carry it
+            return [Doc(title=name, content="(pictures only: see the reference images from this file)")]
         raise SopError(f"SOP file {name}: {e.detail}") from None
     return _json_docs(name, text) if path.suffix.lower() == ".json" else [Doc(title=name, content=text)]
+
+
+def _docx_pictures(path: Path) -> list[tuple[str, str, bytes]]:
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = sorted(n for n in z.namelist() if n.startswith("word/media/"))
+            return [(n.rsplit("/", 1)[-1], IMAGE_TYPES[Path(n).suffix.lower()], z.read(n))
+                    for n in names if Path(n).suffix.lower() in IMAGE_TYPES]
+    except (zipfile.BadZipFile, OSError):
+        return []
+
+
+def _pdf_pictures(path: Path) -> list[tuple[str, str, bytes]]:
+    """The pictures pypdf can hand over without decoding (JPEG as stored; others need Pillow)."""
+    try:
+        from pypdf import PdfReader
+        found = []
+        for number, page in enumerate(PdfReader(str(path)).pages, 1):
+            for picture in page.images:
+                kind = IMAGE_TYPES.get(Path(picture.name).suffix.lower())
+                if kind:
+                    found.append((f"page {number} {picture.name}", kind, picture.data))
+        return found
+    except Exception:   # Pillow missing, an odd filter, a broken file: the text still goes
+        return []
+
+
+def _pictures(path: Path) -> list[tuple[str, str, bytes]]:
+    """(name, media type, bytes) of the pictures in a SOP file, the file itself for a picture file."""
+    suffix = path.suffix.lower()
+    if suffix in IMAGE_TYPES:
+        return [(path.name, IMAGE_TYPES[suffix], path.read_bytes())]
+    if suffix == ".docx":
+        return _docx_pictures(path)
+    if suffix == ".pdf":
+        return _pdf_pictures(path)
+    return []
+
+
+def library_images(ehr: str, facility_id: str | None = None, client: str | None = None,
+                   limit: int = 16) -> list[Image]:
+    """The pictures of the SOPs that apply, general to client; over the limit the most specific are kept."""
+    root = sop_dir()
+    levels = [root / GENERAL, *_levels(ehr, facility_id, client)]
+    out: list[Image] = []
+    for level in levels:
+        files = sorted(p for p in level.iterdir() if p.is_file() and not p.name.startswith((".", "~"))
+                       and p.suffix.lower() in (*IMAGE_TYPES, ".docx", ".pdf")) if level.is_dir() else []
+        for path in files:
+            name = path.relative_to(root).as_posix()
+            for picture, kind, data in _pictures(path):
+                if MIN_IMAGE_BYTES <= len(data) <= MAX_IMAGE_BYTES:
+                    title = name if picture == path.name else f"{name}: {picture}"
+                    out.append(Image(title=title, media_type=kind, data=base64.b64encode(data).decode()))
+    return out[-limit:] if limit > 0 else []
 
 
 class SopNotFound(LookupError):
@@ -258,7 +324,7 @@ def sop_file(relative: str) -> Path:
     path = (root / name).resolve()
     inside = path != root and root in path.parents
     if (not inside or any(part.startswith((".", "~")) for part in Path(name).parts)
-            or path.suffix.lower() not in SUFFIXES or not path.is_file()):
+            or path.suffix.lower() not in (*SUFFIXES, *IMAGE_TYPES) or not path.is_file()):
         raise SopNotFound(name)
     return path
 
@@ -271,6 +337,9 @@ def sop_preview(relative: str) -> dict[str, Any]:
     if path.stat().st_size > MAX_BYTES:
         raise SopError(f"SOP file {name} is larger than {MAX_BYTES // (1024 * 1024)} MB")
     suffix = path.suffix.lower()
+    if suffix in IMAGE_TYPES:
+        return {"path": name, "name": path.name, "type": "image", "bytes": path.stat().st_size, "original": True,
+                "content": ""}
     if suffix == ".doc":
         text = _doc_text(path, name)
     else:

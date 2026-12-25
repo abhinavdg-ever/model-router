@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { router } from "./api.js";
 import { Busy, count, ErrorBanner, JsonBlock, ModelSelect, RawJson, Stats, usd, useView, ViewSwitch } from "./common.jsx";
 
@@ -65,7 +65,11 @@ function compact(phi) {
 }
 
 export default function RouterPage({ models, onAuthError }) {
-  const [model, setModel] = useState("gpt-4o");
+  const [model, setModel] = useState("");
+  // the service's default model, once the list arrives
+  useEffect(() => {
+    if (!model && models.length) setModel((models.find((m) => m.default) || models[0]).model);
+  }, [models]);
   const [system, setSystem] = useState(SAMPLES.Summarise.system);
   const [user, setUser] = useState(SAMPLES.Summarise.user);
   const [phi, setPhi] = useState({});

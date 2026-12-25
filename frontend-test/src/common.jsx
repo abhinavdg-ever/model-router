@@ -3,18 +3,27 @@ import React, { useEffect, useState } from "react";
 export const usd = (value) => (value == null ? "—" : `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`);
 export const count = (n) => (n == null ? "—" : n.toLocaleString());
 
+export const priceText = (m) => (m?.input_per_1m != null
+  ? `$${m.input_per_1m} in / $${m.output_per_1m} out${m.cached_per_1m != null ? ` / $${m.cached_per_1m} cached` : ""} per 1M`
+  : "no price in the config");
+
 export function ModelSelect({ models, value, onChange, allowDefault }) {
+  const fallback = models.find((m) => m.default);
+  const chosen = models.find((m) => m.model === value) || (!value ? fallback : null);
   return (
-    <select className="model-select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Model"
-      title="The deployment that answers; USD per 1M input / output tokens">
-      {allowDefault && <option value="">Service default model</option>}
-      {models.map((m) => (
-        <option key={m.model} value={m.model}>
-          {m.model}{m.input_per_1m != null ? `  ·  $${m.input_per_1m} / $${m.output_per_1m}` : ""}
-        </option>
-      ))}
-      {value && !models.some((m) => m.model === value) && <option value={value}>{value}</option>}
-    </select>
+    <div className="model-pick">
+      <select className="model-select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Model"
+        title="The deployment that answers; USD per 1M input / output tokens">
+        {allowDefault && <option value="">Default: {fallback ? fallback.model : "the service's"}</option>}
+        {models.map((m) => (
+          <option key={m.model} value={m.model}>
+            {m.model}{m.default ? " (default)" : ""}{m.input_per_1m != null ? `  ·  $${m.input_per_1m} / $${m.output_per_1m}` : ""}
+          </option>
+        ))}
+        {value && !models.some((m) => m.model === value) && <option value={value}>{value}</option>}
+      </select>
+      {chosen && <span className="model-price muted small">{priceText(chosen)}</span>}
+    </div>
   );
 }
 

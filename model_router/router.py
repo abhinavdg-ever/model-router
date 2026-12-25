@@ -14,7 +14,7 @@ from model_router.common.config import RouterConfig
 from model_router.common.http import Http
 from model_router.common.logging import log, log_result, warn_once
 from model_router.common.pricing import compute_cost
-from model_router.common.schemas import (ConnectionStatus, DeploymentStatus, Detection, Doc, ErrorInfo, KnownPHI,
+from model_router.common.schemas import (ConnectionStatus, DeploymentStatus, Detection, Doc, ErrorInfo, Image, KnownPHI,
                                          LLMResult, Message, RedactionReport)
 from model_router.prompt import PromptParts, assemble
 from model_router.providers import ProviderRequest, provider_for
@@ -58,7 +58,8 @@ class ModelRouter:
         self.http.close()
 
     def run(self, model: str, system: str, user: str, *, documents: list[Doc] | None = None,
-            attachments: list[Doc] | None = None, response_model: type[BaseModel] | None = None,
+            attachments: list[Doc] | None = None, images: list[Image] | None = None,
+            response_model: type[BaseModel] | None = None,
             phi: KnownPHI | None = None, history: list[Message] | None = None, temperature: float | None = UNSET,
             max_tokens: int | None = None, timeout_s: float | None = None, restore_phi: bool = False,
             redact_system: bool = False, redact: bool | None = None) -> LLMResult[Any]:
@@ -67,7 +68,7 @@ class ModelRouter:
         result = (LLMResult[response_model] if response_model else LLMResult)(model=model, provider=provider.name)
         try:
             self._run(result, provider, model, system, user, documents, attachments, response_model, phi, history,
-                      temperature, max_tokens, timeout_s, restore_phi, redact_system, redact)
+                      temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images or [])
         except _Stop:
             pass
         except Exception as e:   # never raise: the exception type only, no text
@@ -154,7 +155,7 @@ class ModelRouter:
         return parts
 
     def _run(self, result, provider, model, system, user, documents, attachments, response_model, phi, history,
-             temperature, max_tokens, timeout_s, restore_phi, redact_system, redact) -> None:
+             temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images) -> None:
         cfg = self.config
         if not cfg.azure_endpoint:
             self._fail(result, "config", "azure_endpoint is not set (router_config.json or AZURE_AI_ENDPOINT)")
@@ -176,7 +177,10 @@ class ModelRouter:
         req = ProviderRequest(model=model, system=parts.system, documents_block=parts.documents_block,
                               messages=list(parts.messages), schema=schema,
                               temperature=cfg.temperature if temperature is UNSET else temperature,
-                              max_tokens=max_tokens or cfg.max_tokens)
+                              max_tokens=max_tokens or cfg.max_tokens,
+                              images=list(images), image_turn=len(parts.messages) - 1 if images else -1)
+        if images:
+            result.redaction.sent[-1]["images"] = ", ".join(i.title for i in images)
         seen: dict[str, str | None] = {"model": None}   # per call: the singleton is shared across threads
         try:
             self._call(result, provider, req, response_model, headers, timeout_s, seen)

@@ -28,7 +28,8 @@ class AzureClaude:
         body: dict[str, Any] = {
             "model": req.model,
             "max_tokens": req.max_tokens,
-            "messages": [{"role": m.role, "content": m.content} for m in req.messages],
+            "messages": [{"role": m.role, "content": _content(m.content, req.images) if req.images and i == req.image_turn else m.content}
+                         for i, m in enumerate(req.messages)],
         }
         if system:
             body["system"] = system
@@ -58,3 +59,11 @@ class AzureClaude:
         return ProviderResponse(text=text, data=data, finish_reason=stop, truncated=stop == "max_tokens",
                                 refusal=(text or "refusal") if stop == "refusal" else None, usage=usage,
                                 response_id=body.get("id"), reported_model=body.get("model"))
+
+
+def _content(text: str, images: list[Any]) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = []
+    for image in images:
+        parts.append({"type": "text", "text": f"Reference image: {image.title}"})
+        parts.append({"type": "image", "source": {"type": "base64", "media_type": image.media_type, "data": image.data}})
+    return parts + [{"type": "text", "text": text}]

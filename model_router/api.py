@@ -29,11 +29,11 @@ def set_router(router: ModelRouter | None) -> None:
         _router = router
 
 
-def router_run(model: str, system: str, user: str, *, documents=None, attachments=None, response_model=None,
+def router_run(model: str, system: str, user: str, *, documents=None, attachments=None, images=None, response_model=None,
                phi: KnownPHI | None = None, history=None, temperature: Any = UNSET, max_tokens: int | None = None,
                timeout_s: float | None = None, restore_phi: bool = False, redact_system: bool = False,
                redact: bool | None = None) -> LLMResult[Any]:
-    return get_router().run(model, system, user, documents=documents, attachments=attachments,
+    return get_router().run(model, system, user, documents=documents, attachments=attachments, images=images,
                             response_model=response_model, phi=phi, history=history, temperature=temperature,
                             max_tokens=max_tokens, timeout_s=timeout_s, restore_phi=restore_phi,
                             redact_system=redact_system, redact=redact)

@@ -59,6 +59,13 @@ export async function health() {
   return { router: r, inclusion: i };
 }
 
+// A picture from the SOP folder as an object URL, for an <img> (the caller revokes it)
+export async function sopFileUrl(path) {
+  const res = await fetch(`/inclusion/v1/sops/file?path=${encodeURIComponent(path)}`, { headers: { "X-API-Key": savedPassword() } });
+  if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
+
 // A file from the SOP folder, fetched with the password and opened in a new tab (a plain link cannot send it)
 export async function openSopFile(path) {
   const tab = window.open("", "_blank");   // opened now, while the click still counts, so it is not blocked

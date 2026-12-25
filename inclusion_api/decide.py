@@ -6,14 +6,15 @@ exactly; the model sees the name's placeholder and the age, never the DOB.
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import date
 from typing import Any, get_args
 
-from model_router import Doc, KnownPHI, LLMResult, ModelRouter
+from model_router import Doc, Image, KnownPHI, LLMResult, ModelRouter
 
 from inclusion_api.router_client import RouterClient
-from inclusion_api.sop_library import MASTER, REQUEST_TYPES_FILE, MasterType, library_sops, master as load_master, \
+from inclusion_api.sop_library import MASTER, REQUEST_TYPES_FILE, MasterType, library_images, library_sops, master as load_master, \
     most_specific_source, request_type, request_types
 from inclusion_api.schemas import BrowserRow, Decision, Dos, FhirDecision, FhirRow, FhirRule, InclusionRequest, \
     InclusionResponse, Loinc, LoincOut, Redaction, RequestType, RetrievalDocument, Rule, Summary, Tab
@@ -80,7 +81,7 @@ This is a browser automation request: a robot opens tabs in a records system.
   a needs_review question."""
 
 LOINC = re.compile(r"^\d{1,7}-\d$")
-# A master of about 80 types to decide is about 8,000 output tokens; gpt-4o allows 16,384.
+# A master of about 80 types to decide is about 8,000 output tokens; gpt-4o, the smallest limit in use, allows 16,384.
 MAX_TOKENS = 16_000
 FOLDER_LISTS = "Document types and tabs from the SOP folder"
 ALLOWED_HEADING = ("Document types allowed (every type the records system has; the names to answer with, "
@@ -277,6 +278,13 @@ def _loinc(codes: list[Loinc], given: str) -> list[LoincOut]:
 def sops_for(req: InclusionRequest) -> list[Doc]:
     """The EHR's SOPs from the folder, then the caller's own."""
     return (library_sops(req.ehr, req.facility_id, req.client) if req.ehr else []) + req.sops
+
+
+def sop_images(req: InclusionRequest) -> list[Image]:
+    """The SOP folder's pictures, up to INCLUSION_API_SOP_IMAGES (default 16; 0 sends none)."""
+    raw = os.environ.get("INCLUSION_API_SOP_IMAGES", "").strip()
+    limit = int(raw) if raw.isdigit() else 16
+    return library_images(req.ehr, req.facility_id, req.client, limit) if req.ehr and limit else []
 
 
 def _given_text(req: InclusionRequest) -> str:
@@ -484,9 +492,10 @@ def decide(router: ModelRouter | RouterClient, req: InclusionRequest, default_mo
     period = period or lookback_range((lookback or {}).get(req.request_type))
     req, master = _with_master(req, fhir)
     sops = sops_for(req)
+    images = sop_images(req)
     lists = [folder_lists(req, {m.document_type: m.subtypes for m in master if m.subtypes})] if master else []
     res = router.run(model, SYSTEM + (FHIR if fhir else BROWSER), user_turn(req, phi, period, bool(master)),
-                     documents=sops + lists,
+                     documents=sops + lists, images=images,
                      response_model=FhirDecision if fhir else Decision, phi=phi, restore_phi=req.restore_phi,
                      max_tokens=MAX_TOKENS, temperature=0, **({"request_id": request_id} if remote else {}))
     out = to_response(res, req, model, request_id, period, master)
@@ -494,6 +503,7 @@ def decide(router: ModelRouter | RouterClient, req: InclusionRequest, default_mo
         out.dos_rule = dos_rule
     _name_master_tabs(out, master)
     out.documents = retrieval_documents(out.inclusion, master)
+    out.sop_images = [i.title for i in images]
     out.sop_documents = list(dict.fromkeys([d.title for d in sops] + [m.source for m in master if m.source]
                                            + _matrix_source(req, out.dos_rule)))
     return out, res

@@ -1,5 +1,7 @@
 # inclusion_api uses model_router and the shared API shell in router_api
 -r ../router_api/requirements.txt
+# Pictures inside PDF SOPs (pypdf hands them over through Pillow)
+pillow>=10
 # Cosmos DB (DocumentRequests): only used when INCLUSION_API_COSMOS_ENDPOINT is set
 azure-cosmos>=4.7,<5
 azure-identity>=1.17,<2

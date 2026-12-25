@@ -103,6 +103,17 @@ class Doc(BaseModel):
     content: str
 
 
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+class Image(BaseModel):
+    """A picture from a reference document (an SOP screenshot, a scanned policy page), sent to the model as it is.
+    Never redacted: only for material without patient details."""
+    title: str = Field(max_length=300)
+    media_type: Literal["image/png", "image/jpeg", "image/gif", "image/webp"]
+    data: str = Field(description="Base64", max_length=(MAX_IMAGE_BYTES * 4) // 3 + 4)
+
+
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
