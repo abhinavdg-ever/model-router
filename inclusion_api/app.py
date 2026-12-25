@@ -6,8 +6,9 @@ INCLUSION_API_ROUTER_URL set, every model call goes through router_api (see rout
 from __future__ import annotations
 
 import os
+from typing import Any, Literal
 
-from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
@@ -55,10 +56,24 @@ def run_one(router: ModelRouter | RouterClient, request: Request, body: Inclusio
     return request.app.state.responses.put(request_id, getattr(request.state, "caller", "anonymous"), out)
 
 
-@v1.post("/inclusion-exclusion", response_model=roi.RoiResponse,
-         summary="The ROI request as the intake system sends it: what to retrieve for each patient")
-def inclusion_exclusion(request: Request, body: roi.RoiRequest = Body(openapi_examples=roi.EXAMPLES),
-                        router: ModelRouter = Depends(router_of)) -> roi.RoiResponse:
+BOT_RESPONSES = {
+    200: {"description": "format=bot (default): the bot JSON, an object for one patient and a list for several. "
+                         "format=full: the whole answer (RoiResponse), with each bot JSON in patients[].botPayload",
+          "content": {"application/json": {"examples": {"bot": {"value": {
+              "emr_name": "cerner", "retrieval_type": "fhir", "chase_id": "CS-001", "patient_fname": "TEST",
+              "Inclusion_LOINC": ["11524-6"], "Documents": [{"Document_Type": "Electrocardiogram (EKG)",
+                                                             "LOINC": ["11524-6"]}],
+              "DateRange": {"From Date": "01/01/2025", "To Date": "12/09/2026"}}}}}}},
+    502: {"description": "format=bot: a patient's answer failed; detail names the patients and the errors"},
+}
+
+
+@v1.post("/inclusion-exclusion", response_model=None, responses=BOT_RESPONSES,
+         summary="The ROI request as the intake system sends it: the retrieval bot's JSON for each patient")
+def inclusion_exclusion(request: Request, response: Response, body: roi.RoiRequest = Body(openapi_examples=roi.EXAMPLES),
+                        format: Literal["bot", "full"] = Query("bot", description=(
+                            "bot: only the bot JSON. full: the whole answer, with dates, reasons, SOPs and cost")),
+                        router: ModelRouter = Depends(router_of)) -> Any:
     model = request.app.state.remote or router
     answers = []
     for index, patient in enumerate(body.patients, 1):
@@ -68,14 +83,27 @@ def inclusion_exclusion(request: Request, body: roi.RoiRequest = Body(openapi_ex
             raise HTTPException(422, f"patient {patient.patient_ref or index}: {_first_error(e)}") from None
         answers.append((one.request_id, patient, run_one(model, request, one, ROUTE)))
     try:
-        response = roi.to_response(body, answers)
+        full = roi.to_response(body, answers)
     except (SopError, BotFormatError) as e:   # a bot_format.json that cannot be used: the service's to fix
         raise HTTPException(500, str(e)) from None
     store: DocumentRequests | None = request.app.state.cosmos
     if store is not None:
-        ids, error = store.write(documents(body, response, body.patients))
-        response.stored = roi.Stored(container=store.name, ids=ids, error=error)
-    return response
+        ids, error = store.write(documents(body, full, body.patients))
+        full.stored = roi.Stored(container=store.name, ids=ids, error=error)
+        response.headers["X-Stored"] = f"{store.name} {len(ids)}" + (" failed" if error else "")
+    if full.bot_format:
+        response.headers["X-Bot-Format"] = full.bot_format
+    if format == "full":
+        return full
+    failed = [p for p in full.patients if not p.ok or p.bot_payload is None]
+    if failed:
+        raise HTTPException(502 if any(not p.ok for p in failed) else 500, {
+            "message": "no bot JSON for some patients; GET /v1/inclusion-exclusion/{requestId} has the full answer",
+            "patients": [{"requestId": p.request_id, "patientRef": p.patient_ref,
+                          "error": p.error.model_dump() if p.error else "no bot_format.json for this EHR"}
+                         for p in failed]})
+    bots = [p.bot_payload for p in full.patients]
+    return bots[0] if len(bots) == 1 else bots
 
 
 def _first_error(error: ValidationError) -> str:

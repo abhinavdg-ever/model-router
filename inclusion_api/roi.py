@@ -15,7 +15,6 @@ from pydantic.alias_generators import to_camel
 
 from model_router import Cost, Doc, ErrorInfo, Usage
 from inclusion_api import bot_format
-from inclusion_api.sop_library import UnknownEhr
 from inclusion_api.sop_library import bot_format as load_bot_format
 
 from inclusion_api.schemas import BrowserRow, Candidate, DosSource, FhirRow, InclusionRequest, InclusionResponse, \
@@ -294,25 +293,20 @@ def to_response(req: RoiRequest, answers: list[tuple[str, RoiPatient, InclusionR
         if answer.cost.usd is not None:
             costs.append(answer.cost.usd)
     results = [patient_result(rid, p, a) for rid, p, a in answers]
-    found = _bot_format(req)
+    found = load_bot_format(req.ehr, req.facility.facility_id if req.facility else None,
+                            (req.project.client_id or req.project.client_name) if req.project else None)
+    channel = answers[0][2].request_type if answers else req.retrieval_type
     if found:
         fmt, source = found
         for (_, patient, _), result in zip(answers, results):
             if result.ok:
-                result.bot_payload = bot_format.payload(fmt, source, req=req, patient=patient, result=result)
+                result.bot_payload = bot_format.payload(fmt, source, req=req, patient=patient, result=result,
+                                                        retrieval_type=channel)
     return RoiResponse(
         request_id=req.request_id, import_id=req.import_id, chase_id=req.chase_id, source=req.source,
         bot_format=found[1] if found else None,
-        retrieval_type=answers[0][2].request_type if answers else req.retrieval_type, ehr=req.ehr,
+        retrieval_type=channel, ehr=req.ehr,
         route_preference=req.route_preference,
         ok=all(a.ok for _, _, a in answers),
         patients=results,
         total_usage=total, total_cost=Cost(usd=round(sum(costs), 6) if costs else None))
-
-
-def _bot_format(req: RoiRequest) -> tuple[Any, str] | None:
-    client = (req.project.client_id or req.project.client_name) if req.project else None
-    try:
-        return load_bot_format(req.ehr, req.facility.facility_id if req.facility else None, client)
-    except UnknownEhr:
-        return None

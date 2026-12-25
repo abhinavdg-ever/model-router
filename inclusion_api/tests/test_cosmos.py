@@ -10,7 +10,7 @@ from router_api.settings import ApiSettings
 from test_inclusion import ENDPOINT, KEY, Azure, decision, plain_app
 
 H = {"X-API-Key": KEY}
-ROUTE = "/v1/inclusion-exclusion"
+ROUTE = "/v1/inclusion-exclusion?format=full"
 
 
 class Throttled(Exception):

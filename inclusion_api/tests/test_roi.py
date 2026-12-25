@@ -12,7 +12,7 @@ from router_api.settings import ApiSettings
 from test_inclusion import ENDPOINT, KEY, PLAIN, Azure, decision, plain_app, rule
 
 H = {"X-API-Key": KEY}
-ROUTE = "/v1/inclusion-exclusion"
+ROUTE = "/v1/inclusion-exclusion?format=full"
 
 
 @pytest.fixture
@@ -542,3 +542,58 @@ def test_the_master_list_by_ehr_facility_and_client(client):
     assert cerner["retrieval_type"] == "fhir" and len(cerner["items"]) == 29
     assert client.get("/v1/document-types", headers=H, params={"ehr": "nope"}).status_code == 404
     assert client.get("/v1/document-types", params={"ehr": "elation"}).status_code == 401
+
+
+# the default answer: only the bot JSON
+
+BOT = "/v1/inclusion-exclusion"
+
+
+def test_the_default_answer_is_the_bot_json(client, azure):
+    azure.answer = {**decision(inclusion=[]), "other_types": "include", "other_types_reason": "All records"}
+    r = client.post(BOT, headers=H, json=elation("HCSC"))
+    assert r.status_code == 200 and r.headers["x-bot-format"] == "77777777/bot_format.json"
+    bot = r.json()
+    assert list(bot)[:4] == ["emr_name", "url", "ID", "password"] and "patients" not in bot
+
+
+def test_cerner_bot_json_keeps_every_document_with_its_codes(client, azure):
+    azure.answer = decision(inclusion=[{**ekg(), "special_instructions": "Most recent 1 only"}])
+    bot = client.post(BOT, headers=H, json=EXAMPLE).json()
+    full = client.post(ROUTE, headers=H, json=EXAMPLE).json()["patients"][0]
+    docs = {d["Document_Type"]: d for d in bot["Documents"]}
+    assert set(docs) == {d["documentType"] for d in full["documents"]}
+    for d in full["documents"]:
+        mine = docs[d["documentType"]]
+        assert mine["LOINC"] == d["loincCodes"] and mine["Title_Keywords"] == d["subtypes"]
+        assert mine["Special_Instructions"] == (d["specialInstructions"] or "")
+    assert "Most recent 1 only" in json.dumps(bot)
+
+
+def test_several_patients_give_a_list(client, azure):
+    second = {**EXAMPLE["patients"][0], "patientRef": "P9", "firstName": "OTHER"}
+    bots = client.post(BOT, headers=H, json={**EXAMPLE, "patients": [EXAMPLE["patients"][0], second]}).json()
+    assert [b["patient_fname"] for b in bots] == ["TEST", "OTHER"]
+
+
+def test_a_failed_answer_is_an_error_not_an_empty_bot_json(client, azure):
+    azure.answer = {"not": "a decision"}
+    r = client.post(BOT, headers=H, json=EXAMPLE)
+    assert r.status_code == 502
+    (patient,) = r.json()["detail"]["patients"]
+    assert patient["requestId"] == "1512394:P2" and patient["error"]["kind"]
+
+
+def test_an_ehr_without_its_own_format_takes_the_general_one(client, azure, tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+    monkeypatch.setenv("INCLUSION_API_SOP_DIR", str(tmp_path))
+    shutil.copytree(Path(__file__).parents[2] / "sops" / "general", tmp_path / "general")
+    (tmp_path / "33333333").mkdir()
+    (tmp_path / "33333333" / "aliases.txt").write_text("cerner\n")
+    (tmp_path / "33333333" / "request_type.txt").write_text("fhir\n")
+    azure.answer = decision(inclusion=[ekg()])
+    r = client.post(BOT, headers=H, json=EXAMPLE)
+    assert r.headers["x-bot-format"] == "general/bot_format.json"
+    bot = r.json()
+    assert bot["emr_name"] == "33333333" and bot["retrieval_type"] == "fhir" and bot["Documents"]

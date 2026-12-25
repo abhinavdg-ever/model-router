@@ -9,6 +9,10 @@ Every other value is copied as it is, so "ID": "" and "password": "" stay empty:
     {dos_dates}                    separate dates of service, in date_format
     {dos_rule}                     where the dates came from, when the request gave none
     {excluded}                     the document types or tabs left out (the SOP's and the model's)
+    {ehr} {retrieval_type}         the request's EHR as given, and fhir or browser
+    {document_details}             one object per document to retrieve, nothing left out: Document_Type, Category,
+                                   LOINC, Tabs, Title_Keywords, Exclude_Keywords, Special_Instructions,
+                                   Instructions, DateRange and Dates
     {tabs} {documents} {loinc} {subtypes} {exclude_keywords} {special_instructions}
                                    lists over the documents to retrieve; add :<category> for one group,
                                    e.g. {tabs:Reports} or {subtypes:Visit notes} (case does not matter)
@@ -22,7 +26,7 @@ from datetime import date
 from typing import Any
 
 PLACEHOLDER = re.compile(r"^\{([a-z_]+)(?::([^{}]+))?\}$")
-LISTS = {"tabs", "documents", "loinc", "subtypes", "exclude_keywords", "special_instructions"}
+LISTS = {"document_details", "tabs", "documents", "loinc", "subtypes", "exclude_keywords", "special_instructions"}
 
 
 class BotFormatError(ValueError):
@@ -42,8 +46,18 @@ def _unique(values: list[str]) -> list[str]:
     return list(dict.fromkeys(v for v in values if v))
 
 
-def _listed(name: str, documents: list[Any], category: str | None) -> list[str]:
+def _details(d: Any, fmt: str) -> dict[str, Any]:
+    return {"Document_Type": d.document_type, "Category": d.category, "LOINC": d.loinc_codes, "Tabs": d.tabs,
+            "Title_Keywords": d.subtypes, "Exclude_Keywords": d.exclude_keywords,
+            "Special_Instructions": d.special_instructions or "", "Instructions": d.instructions or "",
+            "DateRange": {"From Date": _date(d.dos_from, fmt), "To Date": _date(d.dos_to, fmt)},
+            "Dates": [_date(x, fmt) for x in d.dos_specific_dates]}
+
+
+def _listed(name: str, documents: list[Any], category: str | None, fmt: str) -> list[Any]:
     docs = [d for d in documents if category is None or d.category.strip().lower() == category.strip().lower()]
+    if name == "document_details":
+        return [_details(d, fmt) for d in docs]
     if name == "tabs":
         return _unique([t for d in docs for t in (d.tabs or [d.document_type])])
     if name == "documents":
@@ -57,7 +71,7 @@ def _listed(name: str, documents: list[Any], category: str | None) -> list[str]:
     return _unique([f"{(d.tabs or [d.document_type])[0]}: {d.special_instructions}" for d in docs if d.special_instructions])
 
 
-def fill(template: Any, values: dict[str, Any], documents: list[Any], source: str) -> Any:
+def fill(template: Any, values: dict[str, Any], documents: list[Any], source: str, date_format: str = "%m/%d/%Y") -> Any:
     """The template with every placeholder replaced. Raises BotFormatError naming an unknown placeholder."""
     def value(text: str) -> Any:
         found = PLACEHOLDER.match(text.strip())
@@ -65,7 +79,7 @@ def fill(template: Any, values: dict[str, Any], documents: list[Any], source: st
             return text
         name, category = found.groups()
         if name in LISTS:
-            return _listed(name, documents, category)
+            return _listed(name, documents, category, date_format)
         if name in values and category is None:
             return values[name]
         raise BotFormatError(f"{source}: unknown placeholder {text}")
@@ -87,7 +101,8 @@ def fill(template: Any, values: dict[str, Any], documents: list[Any], source: st
     return walk(template)
 
 
-def payload(fmt: Any, source: str, *, req: Any, patient: Any, result: Any) -> dict[str, Any]:
+def payload(fmt: Any, source: str, *, req: Any, patient: Any, result: Any, retrieval_type: str | None = None
+            ) -> dict[str, Any]:
     """One patient's bot JSON from the RoiRequest, its RoiPatient and its RoiPatientResult."""
     f = fmt.date_format
     project = req.project
@@ -96,6 +111,7 @@ def payload(fmt: Any, source: str, *, req: Any, patient: Any, result: Any) -> di
         (days[0], days[-1]) if days else (None, None))
     values = {
         "chase_id": req.chase_id or "", "request_id": result.request_id,
+        "ehr": req.ehr or "", "retrieval_type": retrieval_type or "",
         "first_name": patient.first_name.strip(), "last_name": patient.last_name.strip(),
         "dob": _date(patient.date_of_birth, f), "mrn": patient.patient_id or "",
         "facility_id": req.facility.facility_id if req.facility else "",
@@ -106,4 +122,4 @@ def payload(fmt: Any, source: str, *, req: Any, patient: Any, result: Any) -> di
         "dos_rule": result.dos_rule or "",
         "excluded": _unique([r.tab_name or r.document_type for r in result.exclusion]),
     }
-    return fill(fmt.template, values, result.documents, source)
+    return fill(fmt.template, values, result.documents, source, f)

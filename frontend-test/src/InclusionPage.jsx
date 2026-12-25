@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { inclusion, openSopFile } from "./api.js";
 import { EHRS } from "./ehrs.js";
 import { Busy, count, ErrorBanner, ModelSelect, RawJson, Stats, usd, useView, ViewSwitch } from "./common.jsx";
@@ -33,26 +33,6 @@ function sopRow(path, ehrId) {
   else if (parts.length > 1 && (parts[0] === ehrId || /^\d+$/.test(parts[0]))) level = "EHR";
   const [name, entry] = file.split(": ");   // a JSON SOP with several entries: "rules.json: Labs"
   return { path, level, file: name, entry, kind: MASTERS[name] || "SOP" };
-}
-
-function dates(d) {
-  if (d.dosSpecificDates?.length) return d.dosSpecificDates.join(", ");
-  if (d.dosFrom || d.dosTo) return <><div>{d.dosFrom || "…"}</div><div className="muted">→ {d.dosTo || "…"}</div></>;
-  return "—";
-}
-
-function Subtypes({ items }) {
-  const [all, setAll] = useState(false);
-  if (!items?.length) return <span className="muted">—</span>;
-  const shown = all ? items : items.slice(0, 4);
-  return (
-    <div className="chips">
-      {shown.map((s) => <span key={s} className="chip">{s}</span>)}
-      {items.length > 4 && (
-        <button className="link-btn small" onClick={() => setAll(!all)}>{all ? "less" : `+${items.length - 4} more`}</button>
-      )}
-    </div>
-  );
 }
 
 export function SopPreview({ path, onClose }) {
@@ -126,18 +106,45 @@ function SopPanel({ files, ehrId }) {
   );
 }
 
-function PatientResult({ p, retrievalType, ehrId, botFormat }) {
-  const fhir = retrievalType === "fhir";
-  const why = useMemo(() => {
-    const out = {};
-    for (const row of p.inclusion || []) out[row.documentType] ??= row;
-    return out;
-  }, [p]);
-  const excluded = useMemo(() => {
-    const seen = new Set();
-    return (p.exclusion || []).filter((r) => !seen.has(r.documentType) && seen.add(r.documentType));
-  }, [p]);
+const CREDENTIALS = new Set(["ID", "password"]);
 
+function BotValue({ name, value }) {
+  if (CREDENTIALS.has(name)) return <span className="muted small">filled by the bot</span>;
+  if (Array.isArray(value)) {
+    if (!value.length) return <span className="muted">—</span>;
+    return <ul className="bot-list">{value.map((v, i) => <li key={i}>{typeof v === "object" ? JSON.stringify(v) : String(v)}</li>)}</ul>;
+  }
+  if (value && typeof value === "object") {
+    return (
+      <table className="bot-nested">
+        <tbody>{Object.entries(value).map(([k, v]) => <tr key={k}><th>{k}</th><td><BotValue name={k} value={v} /></td></tr>)}</tbody>
+      </table>
+    );
+  }
+  return value === "" || value == null ? <span className="muted">—</span> : <span className="mono">{String(value)}</span>;
+}
+
+function BotTable({ bot }) {
+  return (
+    <div className="table-wrap">
+      <table className="doc-table bot-table">
+        <thead><tr><th className="col-field">Field</th><th>Value</th><th className="r col-count">Items</th></tr></thead>
+        <tbody>
+          {Object.entries(bot).map(([k, v]) => (
+            <tr key={k}>
+              <td className="mono">{k}</td>
+              <td><BotValue name={k} value={v} /></td>
+              <td className="r muted small">{Array.isArray(v) ? v.length : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PatientResult({ p, ehrId, botFormat, view }) {
+  const file = `bot-${p.requestId.replace(/[^\w.-]+/g, "_")}.json`;
   return (
     <div className="tab-panel">
       {p.error && <div className="banner error">{p.error.kind}: {p.error.message}</div>}
@@ -145,90 +152,17 @@ function PatientResult({ p, retrievalType, ehrId, botFormat }) {
         <div className="banner warn gaps"><div><strong>Needs review</strong><ul>{p.needsReview.map((n) => <li key={n}>{n}</li>)}</ul></div></div>
       )}
 
-      <div className="dos-box">
-        <div>
-          <span className="label">Dates of service</span>
-          <div className="dos-value mono">
-            {p.dosSpecificDates?.length ? p.dosSpecificDates.join(", ") : p.dosFrom || p.dosTo ? `${p.dosFrom || "…"} → ${p.dosTo || "…"}` : "No dates"}
-          </div>
+      {p.botPayload ? (
+        <div className="bot-json">
+          <p className="hint bot-source">From <code>sops/{botFormat}</code> · ID and password are left for the bot</p>
+          {view === "json" ? <RawJson value={p.botPayload} filename={file} /> : <BotTable bot={p.botPayload} />}
         </div>
-        <span className="chip">from {p.dosSource.replace("_", " ")}</span>
-        {p.dosRule && <p className="hint dos-rule">{p.dosRule}</p>}
-      </div>
+      ) : p.ok && <div className="banner warn">This EHR has no bot_format.json in the SOP folder, so there is no bot JSON.</div>}
 
       <SopPanel files={p.sopDocuments || []} ehrId={ehrId} />
 
-      <h3>Documents to retrieve <span className="tab-count">{p.documents.length}</span></h3>
-      {p.documents.length === 0 ? <p className="hint">Nothing to retrieve.</p> : (
-        <div className="table-wrap">
-          <table className="doc-table result-table">
-            <thead>
-              <tr>
-                <th className="col-type">Document type</th>
-                <th className="col-codes">{fhir ? "LOINC" : "Tabs"}</th>
-                <th>Subtypes</th>
-                <th className="col-special">Special instructions</th>
-                <th className="col-dates">Dates</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.documents.map((d) => {
-                const row = why[d.documentType];
-                return (
-                  <tr key={d.documentType}>
-                    <td>
-                      <strong>{d.documentType}</strong>
-                      {row?.reason && <div className="muted small why">{row.reason}{row.sopReference && <> · <em>{row.sopReference}</em></>}</div>}
-                    </td>
-                    <td className="mono">
-                      {(fhir ? d.loincCodes : d.tabs).length ? (fhir ? d.loincCodes : d.tabs).map((c) => <div key={c}>{c}</div>) : <span className="muted">—</span>}
-                    </td>
-                    <td><Subtypes items={d.subtypes} /></td>
-                    <td>
-                      {d.specialInstructions && <span className="special">{d.specialInstructions}</span>}
-                      {d.instructions && <div className="small muted standing">{d.instructions}</div>}
-                      {d.excludeKeywords?.length > 0 && (
-                        <div className="small muted standing">Leave out titles with: {d.excludeKeywords.join(", ")}</div>
-                      )}
-                      {!d.specialInstructions && !d.instructions && !d.excludeKeywords?.length && <span className="muted">—</span>}
-                    </td>
-                    <td className="mono small">{dates(d)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {excluded.length > 0 && (
-        <details className="excluded">
-          <summary><h3>Not retrieved <span className="tab-count">{excluded.length}</span></h3></summary>
-          <div className="table-wrap">
-            <table className="doc-table">
-              <thead><tr><th className="col-type">Document type</th><th>Why</th><th className="col-ref">SOP</th></tr></thead>
-              <tbody>
-                {excluded.map((r) => (
-                  <tr key={r.documentType} className="off-row">
-                    <td>{r.documentType}</td><td className="small">{r.reason}</td><td className="small muted">{r.sopReference || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
-
-      {p.botPayload && (
-        <div className="bot-json">
-          <h3>Bot JSON <span className="muted small bot-source">from <code>sops/{botFormat}</code> · ID and password are left for the bot</span></h3>
-          <RawJson value={p.botPayload} filename={`bot-${p.requestId.replace(/[^\w.-]+/g, "_")}.json`} />
-        </div>
-      )}
-
       <div className="row">
         <Stats items={[["Model", p.model], ["Tokens", count(p.usage?.total_tokens)], ["Cost", usd(p.cost?.usd)],
-          Object.keys(p.redactionCounts || {}).length ? ["Redacted", Object.entries(p.redactionCounts).map(([k, v]) => `${k} ${v}`).join(", ")] : null,
           ["Request ID", p.requestId]]} />
       </div>
     </div>
@@ -404,7 +338,7 @@ export default function InclusionPage({ models, onAuthError }) {
     setError("");
     setAnswer(null);
     try {
-      const res = await inclusion("/v1/inclusion-exclusion", { method: "POST", body });
+      const res = await inclusion("/v1/inclusion-exclusion?format=full", { method: "POST", body });
       setAnswer({ res, ehr: body.ehr });
       setPatientIndex(0);
     } catch (e) {
@@ -476,7 +410,6 @@ export default function InclusionPage({ models, onAuthError }) {
             <h2><span className="num">2</span>Answer</h2>
             <ViewSwitch view={view} onChange={setView} />
           </div>
-          {view === "json" ? <RawJson value={res} /> : (<>
           <div className="summary">
             <div className="summary-text">
               <div className="row tight">
@@ -502,8 +435,7 @@ export default function InclusionPage({ models, onAuthError }) {
               ))}
             </div>
           )}
-          {patient && <PatientResult key={patient.requestId} p={patient} retrievalType={res.retrievalType} ehrId={answer.ehr} botFormat={res.botFormat} />}
-          </>)}
+          {patient && <PatientResult key={patient.requestId} p={patient} ehrId={answer.ehr} botFormat={res.botFormat} view={view} />}
         </section>
       )}
     </div>

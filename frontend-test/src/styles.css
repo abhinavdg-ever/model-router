@@ -734,8 +734,7 @@ a.sop-path:hover { text-decoration: underline; }
 .drawer-title { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .drawer-title code { font-family: var(--font-mono); overflow-wrap: anywhere; }
 pre.json.drawer-body { flex: 1; min-height: 0; max-height: none; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
-.bot-json h3 { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
-.bot-source { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bot-source { margin: 0 0 0.5rem; }
 .bot-source code { font-family: var(--font-mono); }
 .bot-json pre.json.raw { max-height: 26rem; }
 
@@ -745,3 +744,14 @@ pre.json.drawer-body { flex: 1; min-height: 0; max-height: none; overflow: auto;
 .types-controls input[type="search"] { flex: 1; min-width: 16rem; }
 .types-table td.loinc { white-space: normal; font-family: var(--mono, ui-monospace, monospace); font-size: 0.75rem; max-width: 11rem; }
 .types-table td { overflow-wrap: anywhere; }
+
+/* bot JSON as a table */
+.bot-json { margin-bottom: 1rem; }
+.bot-table td { vertical-align: top; }
+.bot-table .col-field { width: 15rem; }
+.bot-table .col-count { width: 4rem; }
+.bot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.bot-list li { border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.78rem; background: var(--surface, transparent); }
+.bot-nested { width: auto; border-collapse: collapse; }
+.bot-nested th, .bot-nested td { border: none; padding: 0.1rem 0.8rem 0.1rem 0; font-size: 0.8rem; text-transform: none; letter-spacing: 0; background: none; }
+.bot-nested th { color: var(--muted, inherit); font-weight: 500; }

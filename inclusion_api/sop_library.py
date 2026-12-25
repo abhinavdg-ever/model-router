@@ -376,8 +376,13 @@ def most_specific_source(req: Any, name: str) -> str | None:
 
 def bot_format(ehr: str | None, facility_id: str | None = None, client: str | None = None
                ) -> tuple[BotFormat, str] | None:
-    """The most specific bot_format.json and its path, or None."""
-    path = _most_specific(ehr, facility_id, client, BOT_FORMAT) if ehr else None
+    """The most specific bot_format.json and its path (the EHR's, facility's or client's, else general/), or None."""
+    try:
+        path = _most_specific(ehr, facility_id, client, BOT_FORMAT) if ehr else None
+    except UnknownEhr:
+        path = None
+    if path is None and (sop_dir() / GENERAL / BOT_FORMAT).is_file():
+        path = sop_dir() / GENERAL / BOT_FORMAT
     if path is None:
         return None
     source = path.relative_to(sop_dir()).as_posix()

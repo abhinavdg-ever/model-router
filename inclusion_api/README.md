@@ -51,7 +51,26 @@ Names, DOB, patient ID and member ID are redacted before the model call; the mod
 
 ## Response
 
-Per patient, `documents` is the list to retrieve:
+The POST answers with the retrieval bot's JSON only: an object for one patient, a list for several, in the
+format of the EHR's `bot_format.json` (an EHR without one takes `sops/general/bot_format.json`). The
+`X-Bot-Format` header names the file. If a patient's answer fails, the POST returns 502 with the patients and
+errors instead of an incomplete bot JSON. Cerner's (FHIR) bot JSON keeps every document type with its own
+LOINC codes, title keywords, special instructions and dates under `Documents`, so nothing of the answer is lost:
+
+```json
+{"emr_name": "cerner", "retrieval_type": "fhir", "chase_id": "CS-001", "patient_fname": "TEST", "...": "...",
+ "Inclusion_LOINC": ["11524-6"],
+ "Documents": [{"Document_Type": "Electrocardiogram (EKG)", "Category": "Cardiac Testing", "LOINC": ["11524-6"],
+                "Tabs": [], "Title_Keywords": ["Electrocardiogram (EKG)"], "Exclude_Keywords": [],
+                "Special_Instructions": "Most recent 1 only", "Instructions": "",
+                "DateRange": {"From Date": "01/01/2025", "To Date": "12/09/2026"}, "Dates": []}],
+ "DateRange": {"From Date": "01/01/2025", "To Date": "12/09/2026"}}
+```
+
+`?format=full` returns the whole answer instead (the test UI uses it), described below; so does
+`GET /v1/inclusion-exclusion/{requestId}` per patient, and Cosmos keeps it.
+
+With `format=full`, per patient, `documents` is the list to retrieve:
 
 ```json
 {"documentType": "Electrocardiogram-EKG", "loincCodes": ["11524-6"], "tabs": [],

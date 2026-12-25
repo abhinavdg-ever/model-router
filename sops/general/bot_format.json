@@ -1,0 +1,45 @@
+{
+  "kind": "bot_format",
+  "description": "For an EHR without its own bot_format.json: every field the answer has, so a new EHR still gets a usable JSON.",
+  "date_format": "%m/%d/%Y",
+  "template": {
+    "emr_name": "{ehr}",
+    "retrieval_type": "{retrieval_type}",
+    "chase_id": "{chase_id}",
+    "patient_fname": "{first_name}",
+    "patient_lname": "{last_name}",
+    "patient_dob": "{dob}",
+    "patient_mrn": "{mrn}",
+    "Inclusion_Documents": [
+      "{documents}"
+    ],
+    "Inclusion_Tabs": [
+      "{tabs}"
+    ],
+    "Inclusion_LOINC": [
+      "{loinc}"
+    ],
+    "Title_Keywords": [
+      "{subtypes}"
+    ],
+    "Exclusion_Documents": [
+      "{excluded}"
+    ],
+    "Exclude_Keywords": [
+      "{exclude_keywords}"
+    ],
+    "Special_Instructions": [
+      "{special_instructions}"
+    ],
+    "Documents": [
+      "{document_details}"
+    ],
+    "DateRange": {
+      "From Date": "{dos_from}",
+      "To Date": "{dos_to}"
+    },
+    "Dates": [
+      "{dos_dates}"
+    ]
+  }
+}

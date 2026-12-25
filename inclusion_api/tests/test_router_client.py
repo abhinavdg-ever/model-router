@@ -42,7 +42,7 @@ def test_the_answer_comes_through_router_api(router_app, azure):
     azure.answer = decision(inclusion=[rule("Office/Clinic Note", [], codes=("11506-3",))])
     remote = RouterClient("http://router", ROUTER_KEY, client=router_app)
     with inclusion(remote) as c:
-        r = c.post("/v1/inclusion-exclusion", headers=H, json=EXAMPLE)
+        r = c.post("/v1/inclusion-exclusion?format=full", headers=H, json=EXAMPLE)
     assert r.status_code == 200, r.text
     patient = r.json()["patients"][0]
     assert patient["ok"] and patient["documents"][0]["loincCodes"] == ["34108-1", "75493-7"]
@@ -56,7 +56,7 @@ def test_the_answer_comes_through_router_api(router_app, azure):
 
 def test_a_wrong_router_key_is_reported(router_app):
     with inclusion(RouterClient("http://router", "wrong" * 8, client=router_app)) as c:
-        patient = c.post("/v1/inclusion-exclusion", headers=H, json=EXAMPLE).json()["patients"][0]
+        patient = c.post("/v1/inclusion-exclusion?format=full", headers=H, json=EXAMPLE).json()["patients"][0]
     assert patient["ok"] is False and patient["error"]["kind"] == "router_error"
     assert patient["error"]["http_status"] == 401
 
@@ -66,5 +66,5 @@ def test_an_unreachable_router_is_reported():
         raise httpx.ConnectError("refused")
     remote = RouterClient("http://router", ROUTER_KEY, client=httpx.Client(transport=httpx.MockTransport(down)))
     with inclusion(remote) as c:
-        patient = c.post("/v1/inclusion-exclusion", headers=H, json=EXAMPLE).json()["patients"][0]
+        patient = c.post("/v1/inclusion-exclusion?format=full", headers=H, json=EXAMPLE).json()["patients"][0]
     assert patient["error"]["kind"] == "router_unreachable"
