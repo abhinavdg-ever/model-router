@@ -24,8 +24,11 @@ class AzureOpenAI:
             body["max_tokens"] = req.max_tokens
         else:
             body["max_completion_tokens"] = req.max_tokens
-        if req.temperature is not None and "temperature" not in req.dropped_params:
-            body["temperature"] = req.temperature
+        reasoning = req.reasoning_effort and "reasoning_effort" not in req.dropped_params
+        if reasoning:
+            body["reasoning_effort"] = req.reasoning_effort
+        elif req.temperature is not None and "temperature" not in req.dropped_params:
+            body["temperature"] = req.temperature   # reasoning deployments take no temperature
         if req.schema:
             name, schema, description = req.schema
             spec: dict[str, Any] = {"name": name, "schema": schema, "strict": True}
@@ -42,7 +45,8 @@ class AzureOpenAI:
         prompt = as_int(u.get("prompt_tokens"))
         completion = as_int(u.get("completion_tokens"))
         cached = as_int((u.get("prompt_tokens_details") or {}).get("cached_tokens"))
-        usage = Usage(input_tokens=prompt, cached_tokens=cached, output_tokens=completion,
+        reasoning = as_int((u.get("completion_tokens_details") or {}).get("reasoning_tokens"))
+        usage = Usage(input_tokens=prompt, cached_tokens=cached, output_tokens=completion, reasoning_tokens=reasoning,
                       total_tokens=prompt + completion)
         return ProviderResponse(text=message.get("content") or "", data=None, finish_reason=finish,
                                 truncated=finish == "length", refusal=message.get("refusal") or None, usage=usage,

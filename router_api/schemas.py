@@ -1,7 +1,7 @@
 """Request and response bodies."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -32,6 +32,8 @@ class RunRequest(BaseModel):
         "JSON Schema of the answer. The reply is validated against it and returned in parsed"))
     temperature: float | None = Field(default=None, description="Omit for the config value (0); null to not send it")
     max_tokens: int | None = Field(default=None, ge=1, description="Omit for the config value (1024)")
+    reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = Field(default=None, description=(
+        "Omit for the config value (gpt-6-luna: medium; others none); null to send none"))
     timeout_s: float | None = Field(default=None, gt=0)
     restore_phi: bool = Field(default=False, description="Put real values back into text and parsed")
     redact_system: bool = False

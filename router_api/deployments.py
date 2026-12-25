@@ -17,6 +17,7 @@ class ModelInfo(BaseModel):
     output_per_1m: float | None = Field(default=None, description="USD per 1M output tokens")
     cached_per_1m: float | None = Field(default=None, description="USD per 1M cached input tokens")
     default: bool = Field(default=False, description="The services' default model (MODEL_ROUTER_API_DEFAULT_MODEL)")
+    reasoning_effort: str | None = Field(default=None, description="Sent with each call, from the config")
 
 
 class DeploymentsRequest(BaseModel):
@@ -42,7 +43,8 @@ def deployment_routes(auth) -> APIRouter:
             out.append(ModelInfo(model=name, provider="claude" if name.startswith("claude") else "azure_openai",
                                  input_per_1m=price.input if price else None,
                                  output_per_1m=price.output if price else None,
-                                 cached_per_1m=price.cached if price else None, default=name == default))
+                                 cached_per_1m=price.cached if price else None, default=name == default,
+                                 reasoning_effort=cfg.reasoning_for(name)))
         return out
 
     @routes.post("/deployments/check", response_model=list[DeploymentStatus],

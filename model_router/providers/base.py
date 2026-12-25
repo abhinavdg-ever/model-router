@@ -20,6 +20,7 @@ class ProviderRequest:
     temperature: float | None
     max_tokens: int
     dropped_params: list[str] = field(default_factory=list)   # set by the parameter fallback
+    reasoning_effort: str | None = None
     images: list[Any] = field(default_factory=list)   # reference pictures, sent with the first user turn below
     image_turn: int = -1                             # index in messages of the user turn they go with
 

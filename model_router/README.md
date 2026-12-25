@@ -98,7 +98,9 @@ cannot tell whether a given deployment exists.
 | `phi` | none | `KnownPHI.from_request(details)` |
 | `history` | none | Earlier turns. Redacted, same placeholders |
 | `temperature` | config (0) | `None` = not sent; dropped automatically if a model refuses it |
-| `max_tokens`, `timeout_s` | config (1024, 60) | |
+| `max_tokens`, `timeout_s` | config (1024, 60) | Reasoning tokens count toward `max_tokens` |
+| `reasoning_effort` | config `reasoning_effort` (gpt-6-luna: `medium`; others none) | `none` to `xhigh`; `None` = not sent. With it, no temperature is sent; dropped automatically if a deployment refuses it. `usage.reasoning_tokens` counts them (also in `output_tokens`) |
+| `images` | none | Reference pictures (`Image`: title, media_type, base64 data), e.g. SOP screenshots; never redacted |
 | `restore_phi` | False | Put real values back into `text`/`parsed`, locally, after the reply |
 | `redact_system` | False | Also redact the system prompt |
 | `redact` | config (true) | `False` with attachments needs `allow_unredacted: true` |

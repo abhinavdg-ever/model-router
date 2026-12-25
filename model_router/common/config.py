@@ -102,6 +102,13 @@ class RouterConfig(_Settings):
     redaction: RedactionConfig = Field(default_factory=RedactionConfig)
     deployments: dict[str, str] = {}
     prices: dict[str, PriceEntry] = {}
+    # reasoning_effort sent to these deployments (or the models they map to); others get none. A deployment
+    # that rejects it is called again without it
+    reasoning_effort: dict[str, Literal["none", "minimal", "low", "medium", "high", "xhigh"]] = {
+        "gpt-6-luna": "medium"}
+
+    def reasoning_for(self, model: str) -> str | None:
+        return self.reasoning_effort.get(model) or self.reasoning_effort.get(self.deployments.get(model, ""))
 
     def __init__(self, **data: Any) -> None:
         try:

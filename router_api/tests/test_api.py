@@ -383,3 +383,14 @@ def test_run_refuses_other_image_types(client):
     body = {"model": "gpt-4o", "system": "s", "user": "u",
             "images": [{"title": "x.tiff", "media_type": "image/tiff", "data": "AAAA"}]}
     assert client.post("/v1/run", headers=H, json=body).status_code == 422
+
+
+def test_models_show_the_reasoning_effort(client):
+    models = {m["model"]: m for m in client.get("/v1/models", headers=H).json()}
+    assert models["gpt-6-luna"]["reasoning_effort"] == "medium" and models["gpt-4o"]["reasoning_effort"] is None
+
+
+def test_run_can_set_or_drop_reasoning_effort(client, azure):
+    client.post("/v1/run", headers=H, json={"model": "gpt-6-luna", "system": "s", "user": "u", "reasoning_effort": "low"})
+    client.post("/v1/run", headers=H, json={"model": "gpt-6-luna", "system": "s", "user": "u", "reasoning_effort": None})
+    assert azure.bodies[-2]["reasoning_effort"] == "low" and "reasoning_effort" not in azure.bodies[-1]

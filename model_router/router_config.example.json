@@ -42,6 +42,8 @@
     "placeholder_notice": true,
     "leak_check": true
   },
+  "_reasoning_effort": "Sent to these deployments only (none, minimal, low, medium, high, xhigh). A deployment that rejects it is called again without it",
+  "reasoning_effort": {"gpt-6-luna": "medium"},
   "deployments": {
     "prod-coding-gpt4o": "gpt-4o"
   },

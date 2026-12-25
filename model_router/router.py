@@ -58,7 +58,7 @@ class ModelRouter:
         self.http.close()
 
     def run(self, model: str, system: str, user: str, *, documents: list[Doc] | None = None,
-            attachments: list[Doc] | None = None, images: list[Image] | None = None,
+            attachments: list[Doc] | None = None, images: list[Image] | None = None, reasoning_effort: Any = UNSET,
             response_model: type[BaseModel] | None = None,
             phi: KnownPHI | None = None, history: list[Message] | None = None, temperature: float | None = UNSET,
             max_tokens: int | None = None, timeout_s: float | None = None, restore_phi: bool = False,
@@ -68,7 +68,8 @@ class ModelRouter:
         result = (LLMResult[response_model] if response_model else LLMResult)(model=model, provider=provider.name)
         try:
             self._run(result, provider, model, system, user, documents, attachments, response_model, phi, history,
-                      temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images or [])
+                      temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images or [],
+                      reasoning_effort)
         except _Stop:
             pass
         except Exception as e:   # never raise: the exception type only, no text
@@ -155,7 +156,8 @@ class ModelRouter:
         return parts
 
     def _run(self, result, provider, model, system, user, documents, attachments, response_model, phi, history,
-             temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images) -> None:
+             temperature, max_tokens, timeout_s, restore_phi, redact_system, redact, images,
+             reasoning_effort=UNSET) -> None:
         cfg = self.config
         if not cfg.azure_endpoint:
             self._fail(result, "config", "azure_endpoint is not set (router_config.json or AZURE_AI_ENDPOINT)")
@@ -178,7 +180,8 @@ class ModelRouter:
                               messages=list(parts.messages), schema=schema,
                               temperature=cfg.temperature if temperature is UNSET else temperature,
                               max_tokens=max_tokens or cfg.max_tokens,
-                              images=list(images), image_turn=len(parts.messages) - 1 if images else -1)
+                              images=list(images), image_turn=len(parts.messages) - 1 if images else -1,
+                              reasoning_effort=cfg.reasoning_for(model) if reasoning_effort is UNSET else reasoning_effort)
         if images:
             result.redaction.sent[-1]["images"] = ", ".join(i.title for i in images)
         seen: dict[str, str | None] = {"model": None}   # per call: the singleton is shared across threads
@@ -237,6 +240,9 @@ def _fallback_param(status: int | None, text: str, req: ProviderRequest, provide
     if status != 400:
         return None
     blob = (text or "").lower()
+    if ("reasoning_effort" in blob and req.reasoning_effort and provider == "azure-openai"
+            and "reasoning_effort" not in req.dropped_params):
+        return "reasoning_effort"
     if "temperature" in blob and req.temperature is not None and "temperature" not in req.dropped_params:
         return "temperature"
     if (provider == "azure-openai" and "max_completion_tokens" in blob

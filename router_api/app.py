@@ -60,12 +60,13 @@ def _json_field(raw: str | None, name: str) -> Any:
 
 
 def _call(router: ModelRouter, *, request: Request, request_id: str | None, route: str, model: str, system: str, user: str, documents: list[Doc], attachments: list[Doc],
-          images: list[Image] | None = None,
+          images: list[Image] | None = None, reasoning_effort: Any = UNSET,
           phi: dict[str, Any] | None, history: list[Message], response_schema: dict[str, Any] | None,
           temperature: Any, max_tokens: int | None, timeout_s: float | None, restore_phi: bool,
           redact_system: bool, return_found_phi: bool) -> dict[str, Any]:
     rid = request_id_for(request, request_id)
     res = router.run(model, system, user, documents=documents, attachments=attachments, images=images,
+                     reasoning_effort=reasoning_effort,
                      response_model=_response_model(response_schema), phi=_phi(phi, router), history=history,
                      temperature=temperature, max_tokens=max_tokens, timeout_s=timeout_s, restore_phi=restore_phi,
                      redact_system=redact_system)
@@ -94,6 +95,7 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_auth)])
 def run(body: RunRequest, request: Request, router: ModelRouter = Depends(router_of)) -> dict[str, Any]:
     return _call(router, request=request, request_id=body.request_id, route="/v1/run", model=body.model, system=body.system, user=body.user, documents=body.documents,
                  attachments=body.attachments, images=body.images, phi=body.phi, history=body.history,
+                 reasoning_effort=body.reasoning_effort if "reasoning_effort" in body.model_fields_set else UNSET,
                  response_schema=body.response_schema,
                  temperature=body.temperature if "temperature" in body.model_fields_set else UNSET,
                  max_tokens=body.max_tokens, timeout_s=body.timeout_s, restore_phi=body.restore_phi,

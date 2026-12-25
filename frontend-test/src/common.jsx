@@ -3,9 +3,12 @@ import React, { useEffect, useState } from "react";
 export const usd = (value) => (value == null ? "—" : `$${value < 0.01 ? value.toFixed(4) : value.toFixed(3)}`);
 export const count = (n) => (n == null ? "—" : n.toLocaleString());
 
-export const priceText = (m) => (m?.input_per_1m != null
-  ? `$${m.input_per_1m} in / $${m.output_per_1m} out${m.cached_per_1m != null ? ` / $${m.cached_per_1m} cached` : ""} per 1M`
-  : "no price in the config");
+export const priceText = (m) => [
+  m?.input_per_1m != null
+    ? `$${m.input_per_1m} in / $${m.output_per_1m} out${m.cached_per_1m != null ? ` / $${m.cached_per_1m} cached` : ""} per 1M`
+    : "no price in the config",
+  m?.reasoning_effort ? `reasoning ${m.reasoning_effort}` : null,
+].filter(Boolean).join(" · ");
 
 export function ModelSelect({ models, value, onChange, allowDefault }) {
   const fallback = models.find((m) => m.default);

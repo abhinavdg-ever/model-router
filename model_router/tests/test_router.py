@@ -74,7 +74,7 @@ def test_openai_plain_text_and_wire_format():
     assert str(req.url) == ENDPOINT + "openai/v1/chat/completions" and req.headers["api-key"] == "test-key"
     assert body["max_completion_tokens"] == 50 and body["temperature"] == 0.2 and "response_format" not in body
     assert res.usage.model_dump() == {"input_tokens": 1000, "cached_tokens": 400, "cache_write_tokens": 0,
-                                      "output_tokens": 10, "total_tokens": 1010}
+                                      "output_tokens": 10, "reasoning_tokens": 0, "total_tokens": 1010}
     assert res.cost.usd == round((600 * 2.5 + 400 * 1.25 + 10 * 10) / 1e6, 6)
 
 
@@ -401,3 +401,42 @@ def test_check_connection():
     status = make(rec).check_connection()
     assert status.connected and str(rec.requests[0].url) == ENDPOINT + "openai/v1/models"
     assert make(Recorder(httpx.Response(401))).check_connection().connected is False
+
+
+# ---- reasoning effort
+
+def test_luna_gets_medium_reasoning_and_no_temperature():
+    rec = Recorder(openai())
+    assert make(rec).run("gpt-6-luna", "s", "q").ok
+    assert rec.bodies[0]["reasoning_effort"] == "medium" and "temperature" not in rec.bodies[0]
+
+
+def test_other_models_get_no_reasoning_effort():
+    rec = Recorder(openai())
+    make(rec).run("gpt-4o", "s", "q")
+    assert "reasoning_effort" not in rec.bodies[0] and rec.bodies[0]["temperature"] == 0
+
+
+def test_reasoning_effort_by_deployment_alias_and_per_call():
+    rec = Recorder(openai())
+    router = make(rec, deployments={"prod-luna": "gpt-6-luna"})
+    router.run("prod-luna", "s", "q")
+    router.run("gpt-6-luna", "s", "q", reasoning_effort="high")
+    router.run("gpt-6-luna", "s", "q", reasoning_effort=None)
+    assert [b.get("reasoning_effort") for b in rec.bodies] == ["medium", "high", None]
+    assert rec.bodies[2]["temperature"] == 0
+
+
+def test_a_deployment_that_rejects_reasoning_effort_is_called_again_without_it():
+    rec = Recorder(httpx.Response(400, json={"error": {"message": "Unrecognized request argument: reasoning_effort"}}),
+                   openai())
+    res = make(rec).run("gpt-6-luna", "s", "q")
+    assert res.ok and "reasoning_effort" in rec.bodies[0] and "reasoning_effort" not in rec.bodies[1]
+
+
+def test_reasoning_tokens_are_counted():
+    reply = httpx.Response(200, json={"id": "c", "model": "gpt-6-luna", "choices": [
+        {"message": {"content": "hi"}, "finish_reason": "stop"}], "usage": {
+        "prompt_tokens": 100, "completion_tokens": 300, "completion_tokens_details": {"reasoning_tokens": 250}}})
+    res = make(Recorder(reply)).run("gpt-6-luna", "s", "q")
+    assert (res.usage.output_tokens, res.usage.reasoning_tokens) == (300, 250)

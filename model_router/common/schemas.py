@@ -123,7 +123,8 @@ class Usage(BaseModel):
     input_tokens: int = 0          # includes cached and cache-write tokens
     cached_tokens: int = 0
     cache_write_tokens: int = 0
-    output_tokens: int = 0
+    output_tokens: int = 0         # includes reasoning tokens
+    reasoning_tokens: int = 0
     total_tokens: int = 0
 
     def __add__(self, other: "Usage") -> "Usage":
